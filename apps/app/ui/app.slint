@@ -518,6 +518,18 @@ export component App inherits Window {
         visible: !root.snapshot-error;
     }
 
+    // The padded asset places the opening beneath the hands at its center.
+    // Draw over the tiles so the fingers wrap around both edges.
+    Image {
+        width: 20px * root.zoom;
+        height: self.width;
+        x: root.origin-x - self.width / 2;
+        y: root.origin-y - self.height / 2;
+        source: @image-url("../../../assets/corner.png");
+        image-fit: contain;
+        visible: root.ready && !root.snapshot-error;
+    }
+
     if root.snapshot-error: Image {
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;

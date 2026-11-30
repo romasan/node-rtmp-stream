@@ -1,5 +1,10 @@
 # Changelog
 
+## 29.11.2026
+- Centered the padded mascot image on the canvas corner, matched the reference size, and placed his hands above the field.
+- Added mascot to the Rust/Slint canvas corner, moving and scaling with the field and hidden when the snapshot is unavailable.
+- Replaced the React canvas corner character with mascot, aligned to the top-left corner and scaling with the canvas.
+
 ## 23.11.2026
 - Reworked the admin panel with a shared dark GUI theme (`styles/gui.scss`) and accessible, labeled controls.
 - Split admin sections into `api.ts` and `model.ts` modules and added `scripts/tests/admin-*.test.cjs` unit tests.

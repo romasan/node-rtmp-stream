@@ -23,15 +23,18 @@
 	position: absolute;
 
 	&::before {
-		@include size(448px);
+		@include size(20px);
 
 		content: '';
 		position: absolute;
-		left: -224px;
-		top: -224px;
-		background-image: url('../../../../../assets/corner.webp');
-		z-index: -1;
-		transform: scale(0.02);
+		// The opening beneath mascot's hands is centered in the padded asset.
+		left: -10px;
+		top: -10px;
+		background-image: url('../../../../../assets/corner.png');
+		background-size: contain;
+		background-repeat: no-repeat;
+		pointer-events: none;
+		z-index: 1;
 	}
 }
 
