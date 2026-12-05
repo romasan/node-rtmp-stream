@@ -1,6 +1,9 @@
 # Changelog
 
 ## 05.12.2026
+- Removed unused `config.json` keys and fixed the admin stream freeze toggle rejecting requests without `withBg`.
+- Moved the admin tools icon back to the last position in the top toolbar, after About.
+- Fixed clipped bottom and right corners of mobile palette swatches by rounding the inner bevel contour.
 - Styled the About window like other game panels, added a question-mark icon, and replaced the HTML panel with a draggable Slint window when JavaScript is enabled.
 - Added an HTML game guide, unique timelapse content and metadata, and consistent canonical URLs across SEO files.
 - Show the logo in the top-left corner and a centered 404 image when JavaScript is disabled.

@@ -8,8 +8,6 @@
 - `apps/admin/` — панель модератора на React и TypeScript; сборка через Parcel.
 - `apps/server/` — сервер Node.js и TypeScript: HTTP API, WebSocket и полотно.
 
-[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/v1.16.0/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev/)
-
 ---
 
 ## Стек технологий
@@ -24,6 +22,9 @@
 | Стриминг | ffmpeg + скрипт `scripts/stream.sh` |
 | CI/CD | GitHub Actions → сборка и публикация на GitHub Pages (`gh-pages`) |
 | Процессы | pm2 (`pixelbattle`) |
+
+[<img src="https://raw.githubusercontent.com/slint-ui/slint/v1.16.0/logo/MadeWithSlint-logo-dark.png" width="106" height="48" />](https://slint.dev/)
+
 
 ---
 
@@ -221,12 +222,22 @@ python3 -m http.server 9000 --directory dist-release
 | `server.host` | Хост сайта |
 | `server.proxyIp` | Использовать `X-Forwarded-For` (за прокси) |
 | `server.secure` | Secure-куки (HTTPS) |
+| `server.port` | Порт API и WebSocket (`ws.ts` слушает `localhost`) |
+| `server.origin` | Разрешённый CORS-origin |
+| `server.originAlias` | Дополнительные разрешённые origin'ы |
+| `server.activityDuration` | Окно активности WebSocket-соединения, мс |
+| `server.maxConnectionsWithOneIP` | Лимит соединений с одного IP |
+| `server.auth.*` | Клиентские ID/секреты Twitch, Discord, Steam, Telegram |
+| `adminEmail` | Twitch-email администратора |
+| `moderatorNicks` | Twitch-ники модераторов через запятую |
+| `localAuth` | Локальный вход для разработки |
 | `finishTimeStamp` | Момент завершения раунда (после него ставка пикселей запрещена) |
 | `stream.bgImage` | Фоновая картинка для стрима |
 | `stream.streamFile` | Файл-кадр, отдаваемый ffmpeg |
 | `stream.inputAudio` | Аудиодорожка для стрима |
 | `stream.rtmpHostKey` | RTMP-адрес трансляции |
-| OAuth-ключи | Клиентские ID/секреты Twitch, Discord, Steam, Telegram, VK |
+
+`server.auth.vk` не поддерживается: VK-вход использует захардкоженный `client_id` в `apps/server/api/auth/vk.ts`. «Запасные» ключи с префиксом `__` (например, `__rtmpHostKey__`) и `_finishTimeStamp`, `steam._key` — это отключённые значения, которые код не читает.
 
 ---
 

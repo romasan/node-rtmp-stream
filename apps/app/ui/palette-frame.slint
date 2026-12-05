@@ -4,6 +4,7 @@ export component PaletteFrame inherits Rectangle {
     in property <bool> raised;
     in property <length> thickness: 2px;
     in property <length> radius: 3px;
+    private property <length> inner-radius: Math.max(0px, root.radius - root.thickness);
     background: root.raised ? #b6b5eb : #2d2d3a;
     border-radius: root.radius;
     clip: true;
@@ -28,9 +29,28 @@ export component PaletteFrame inherits Rectangle {
             x: root.radius * 0.292893 / 1px; y: (root.height - root.radius * 0.292893) / 1px;
             radius-x: root.radius / 1px; radius-y: root.radius / 1px; sweep: true;
         }
-        LineTo { x: root.thickness / 1px; y: (root.height - root.thickness) / 1px; }
-        LineTo { x: (root.width - root.thickness) / 1px; y: (root.height - root.thickness) / 1px; }
-        LineTo { x: (root.width - root.thickness) / 1px; y: root.thickness / 1px; }
+        // Follow the inner rounded edge in reverse; square joins cross the outer arcs.
+        LineTo {
+            x: (root.thickness + root.inner-radius * 0.292893) / 1px;
+            y: (root.height - root.thickness - root.inner-radius * 0.292893) / 1px;
+        }
+        ArcTo {
+            x: (root.thickness + root.inner-radius) / 1px;
+            y: (root.height - root.thickness) / 1px;
+            radius-x: root.inner-radius / 1px; radius-y: root.inner-radius / 1px; sweep: false;
+        }
+        LineTo { x: (root.width - root.thickness - root.inner-radius) / 1px; y: (root.height - root.thickness) / 1px; }
+        ArcTo {
+            x: (root.width - root.thickness) / 1px;
+            y: (root.height - root.thickness - root.inner-radius) / 1px;
+            radius-x: root.inner-radius / 1px; radius-y: root.inner-radius / 1px; sweep: false;
+        }
+        LineTo { x: (root.width - root.thickness) / 1px; y: (root.thickness + root.inner-radius) / 1px; }
+        ArcTo {
+            x: (root.width - root.thickness - root.inner-radius * 0.292893) / 1px;
+            y: (root.thickness + root.inner-radius * 0.292893) / 1px;
+            radius-x: root.inner-radius / 1px; radius-y: root.inner-radius / 1px; sweep: false;
+        }
         Close { }
     }
     Rectangle {

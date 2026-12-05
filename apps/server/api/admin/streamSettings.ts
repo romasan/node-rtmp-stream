@@ -6,7 +6,7 @@ export const streamSettings = async (req: IncomingMessage, res: ServerResponse) 
 	if (req.method === 'PATCH') {
 		const payload: any = await getPostPayload(req, 'json');
 
-		if (typeof payload.freezed !== 'undefined' && typeof payload.withBg !== 'undefined') {
+		if (typeof payload.freezed !== 'undefined') {
 			updateCanvasConf(payload);
 
 			res.writeHead(200, { 'Content-Type': 'text/plain' });

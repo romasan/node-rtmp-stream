@@ -1,6 +1,5 @@
 {
 	"stream": {
-		"enable": true,
 		"bgImage": "",
 		"streamFile": "/mnt/ramdisk/output.png",
 		"rtmpHostKey": "",

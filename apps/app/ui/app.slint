@@ -674,11 +674,6 @@ export component App inherits Window {
             label: root.replay ? "Игра" : "Таймлапс";
             clicked => { root.navigate(root.replay ? "game" : "timelapse/"); }
         }
-        if root.moderator && !root.replay: IconButton {
-            icon: @image-url("../../../assets/gear.svg");
-            label: "Инструменты";
-            clicked => { root.navigate("/qq/"); }
-        }
         IconButton {
             icon: @image-url("../../../assets/about.svg");
             label: "Об игре";
@@ -686,6 +681,11 @@ export component App inherits Window {
                 root.about-open = !root.about-open;
                 if root.about-open { root.raise-window(3); }
             }
+        }
+        if root.moderator && !root.replay: IconButton {
+            icon: @image-url("../../../assets/gear.svg");
+            label: "Инструменты";
+            clicked => { root.navigate("/qq/"); }
         }
     }
 
