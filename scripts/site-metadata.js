@@ -7,7 +7,7 @@ function siteMetadata(source) {
         "@type": "WebSite",
         "name": "Pixel Battle",
         "alternateName": ["Пиксель Батл"],
-        "url": "https://www.pixelbattles.ru/"
+        "url": "https://pixelbattles.ru/"
     }
     </script>`).replace(/%Y_S_E%/ig, `${year} ${episode}`);
 }

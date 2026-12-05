@@ -45,7 +45,10 @@ function assemble({ app, admin, meta, assets, staticDir, output }) {
             fs.copyFileSync(path.join(assets, filename), path.join(output, filename));
             return `href="/${filename}"`;
         });
-        const html = appHtml.replace(/<\/title>/i, () => `</title>\n    ${metadata}`);
+        const title = source.match(/<title>[\s\S]*?<\/title>/i)?.[0];
+        let html = appHtml.replace(/<title>[\s\S]*?<\/title>/i, current => `${title || current}\n    ${metadata}`);
+        const content = source.match(/<article\b[^>]*\bid="about-content"[^>]*>[\s\S]*?<\/article>/i)?.[0];
+        if (content) html = html.replace(/<article\b[^>]*\bid="about-content"[^>]*>[\s\S]*?<\/article>/i, () => content);
         const directory = path.join(output, route);
         fs.mkdirSync(directory, { recursive: true });
         fs.writeFileSync(path.join(directory, 'index.html'), html);

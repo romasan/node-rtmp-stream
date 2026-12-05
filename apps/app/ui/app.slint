@@ -3,6 +3,7 @@ import { PaletteFrame } from "palette-frame.slint";
 import { PaletteEditor, PaletteEditorWindow } from "color-picker.slint";
 import { TimelapseControls } from "timelapse-controls.slint";
 import { SeasonOption } from "season-picker.slint";
+import { AboutContent } from "about.slint";
 
 import "../../../assets/fonts/CustomFont.ttf";
 import { ChatContent, ChatDay, PlatformIcon, PlayerRow, PlayerWindow, StatisticsContent } from "player-windows.slint";
@@ -193,10 +194,11 @@ export component App inherits Window {
     in property <[ChatDay]> chat-days;
     in-out property <bool> chat-open;
     property <bool> stats-open;
+    property <bool> about-open;
     in-out property <bool> new-mention;
     in-out property <string> chat-draft;
     in-out property <bool> chat-sending;
-    property <[int]> window-order: [0, 1, 2];
+    property <[int]> window-order: [0, 1, 2, 3];
     in-out property <length> chat-scroll;
     in-out property <length> stats-scroll;
     callback raise-editor();
@@ -216,11 +218,13 @@ export component App inherits Window {
     }
 
     function raise-window(id: int) {
-        if root.window-order[2] != id {
+        if root.window-order[3] != id {
             if root.window-order[0] == id {
-                root.window-order = [root.window-order[1], root.window-order[2], id];
+                root.window-order = [root.window-order[1], root.window-order[2], root.window-order[3], id];
+            } else if root.window-order[1] == id {
+                root.window-order = [root.window-order[0], root.window-order[2], root.window-order[3], id];
             } else {
-                root.window-order = [root.window-order[0], root.window-order[2], id];
+                root.window-order = [root.window-order[0], root.window-order[1], root.window-order[3], id];
             }
         }
     }
@@ -228,6 +232,10 @@ export component App inherits Window {
     raise-editor() => { root.raise-window(2); }
 
     function window-at(id: int, x: length, y: length) -> bool {
+        if id == 3 {
+            return root.about-open && x >= root.about-x && x < root.about-x + root.about-width
+                && y >= root.about-y && y < root.about-y + root.about-height;
+        }
         if id == 0 {
             return root.stats-open && x >= root.stats-x && x < root.stats-x + root.stats-width
                 && y >= root.stats-y && y < root.stats-y + root.stats-height;
@@ -247,8 +255,10 @@ export component App inherits Window {
         if root.panel != 0 && root.panel != 5 { return; }
         let px = x * 1px;
         let py = y * 1px;
-        if root.window-at(root.window-order[2], px, py) { return; }
-        if root.window-at(root.window-order[1], px, py) {
+        if root.window-at(root.window-order[3], px, py) { return; }
+        if root.window-at(root.window-order[2], px, py) {
+            root.raise-window(root.window-order[2]);
+        } else if root.window-at(root.window-order[1], px, py) {
             root.raise-window(root.window-order[1]);
         } else if root.window-at(root.window-order[0], px, py) {
             root.raise-window(root.window-order[0]);
@@ -269,6 +279,12 @@ export component App inherits Window {
     property <length> chat-y: root.window-y(root.chat-top, root.chat-height);
     property <length> stats-x: root.window-x(root.stats-left, root.stats-width);
     property <length> stats-y: root.window-y(root.stats-top, root.stats-height);
+    property <length> about-width: Math.min(root.width - 4px, 420px);
+    property <length> about-height: Math.min(root.height - 44px, 520px);
+    property <length> about-left: (root.width - root.about-width) / 2;
+    property <length> about-top: 55px;
+    property <length> about-x: root.window-x(root.about-left, root.about-width);
+    property <length> about-y: root.window-y(root.about-top, root.about-height);
 
     function window-x(x: length, width: length) -> length {
         return Math.max(0px, Math.min(root.width - width, x));
@@ -439,6 +455,7 @@ export component App inherits Window {
             && !root.window-at(0, x * 1px, y * 1px)
             && !root.window-at(1, x * 1px, y * 1px)
             && !root.window-at(2, x * 1px, y * 1px)
+            && !root.window-at(3, x * 1px, y * 1px)
             && !(root.footer-visible && x * 1px >= root.footer-left - 10px && y * 1px >= root.footer-top - 10px)
             && (!root.replay || y * 1px < replay-controls.y)
             && !(root.connected && !root.finished && !root.replay
@@ -610,7 +627,7 @@ export component App inherits Window {
             font-size: 20px;
             overflow: elide;
             vertical-alignment: center;
-            max-width: Math.max(0px, root.width - 260px);
+            max-width: Math.max(0px, root.width - 302px);
         }
         if !root.telegram: IconButton {
             icon: root.authorized ? @image-url("../../../assets/logout.svg") : @image-url("../../../assets/login.svg");
@@ -661,6 +678,14 @@ export component App inherits Window {
             icon: @image-url("../../../assets/gear.svg");
             label: "Инструменты";
             clicked => { root.navigate("/qq/"); }
+        }
+        IconButton {
+            icon: @image-url("../../../assets/about.svg");
+            label: "Об игре";
+            clicked => {
+                root.about-open = !root.about-open;
+                if root.about-open { root.raise-window(3); }
+            }
         }
     }
 
@@ -886,7 +911,7 @@ export component App inherits Window {
     }
 
     replay-key() => {
-        if root.replay && root.panel == 0 && !root.chat-open && !root.stats-open && !replay-controls.season-has-focus {
+        if root.replay && root.panel == 0 && !root.chat-open && !root.stats-open && !root.about-open && !replay-controls.season-has-focus {
             root.play();
             return true;
         }
@@ -903,7 +928,8 @@ export component App inherits Window {
         height: replay-controls.season-picker-height,
         visible: root.replay && root.mobile && root.panel == 0 && root.seasons.length > 0
             && !(root.chat-open && root.window-covers-picker(root.chat-x, root.chat-y, root.chat-width, root.chat-height))
-            && !(root.stats-open && root.window-covers-picker(root.stats-x, root.stats-y, root.stats-width, root.stats-height)),
+            && !(root.stats-open && root.window-covers-picker(root.stats-x, root.stats-y, root.stats-width, root.stats-height))
+            && !(root.about-open && root.window-covers-picker(root.about-x, root.about-y, root.about-width, root.about-height)),
     };
 
     pure function window-covers-picker(left: length, top: length, width: length, height: length) -> bool {
@@ -943,6 +969,20 @@ export component App inherits Window {
 
     for slot in root.window-order: Rectangle {
         z: 1;
+        if slot == 3 && root.about-open: PlayerWindow {
+            x: root.about-x; y: root.about-y;
+            width: root.about-width; height: root.about-height;
+            close => { root.about-open = false; }
+            drag(dx, dy) => {
+                root.about-left = root.window-x(root.about-x + dx, self.width);
+                root.about-top = root.window-y(root.about-y + dy, self.height);
+            }
+            AboutContent {
+                mobile: root.mobile;
+                replay: root.replay;
+                open-link(url) => { root.navigate(url == "https://pixelbattles.ru/" ? "game" : "timelapse/"); }
+            }
+        }
         if slot == 0 && root.stats-open: PlayerWindow {
             close-top: 9px;
             close-right: 12px;

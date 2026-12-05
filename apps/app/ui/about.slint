@@ -1,0 +1,64 @@
+import { ScrollView } from "std-widgets.slint";
+import { PaletteFrame } from "palette-frame.slint";
+
+component AboutText inherits Text {
+    color: black;
+    font-family: "Custom Font ttf 12h 1.0";
+    font-size: 16px;
+    wrap: word-wrap;
+    height: self.preferred-height;
+}
+
+component AboutHeading inherits AboutText {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+export component AboutContent inherits PaletteFrame {
+    in property <bool> mobile;
+    in property <bool> replay;
+    callback open-link(string);
+    fill: #dbdbef;
+    radius: 5px;
+
+    scroll := ScrollView {
+        x: 12px; y: 12px;
+        width: parent.width - 24px;
+        height: parent.height - 24px;
+        mouse-drag-pan-enabled: root.mobile;
+        viewport-height: content.preferred-height;
+        content := VerticalLayout {
+            width: scroll.visible-width;
+            spacing: 12px;
+            AboutHeading { text: root.replay ? "Таймлапсы Пиксель Батла" : "Пиксель Батл"; }
+            AboutText {
+                text: root.replay
+                    ? "Смотрите, как игроки PIXEL BATTLE создавали пиксель-арт на общем полотне: от первых пикселей до больших совместных рисунков."
+                    : "Рисуйте вместе на общем полотне! PIXEL BATTLE — бесплатная многопользовательская игра в пиксель-арт, вдохновлённая r/place. Каждый поставленный пиксель виден остальным участникам.";
+            }
+            AboutHeading { text: root.replay ? "Как смотреть таймлапсы" : "Как играть"; }
+            AboutText {
+                text: root.replay
+                    ? "Выберите сезон из списка доступных записей. Запускайте и останавливайте воспроизведение, перематывайте запись и меняйте скорость, чтобы рассмотреть отдельные моменты."
+                    : "Войдите через Twitch, Discord, Steam, Telegram или VK, выберите цвет и точку на полотне. После постановки пикселя дождитесь окончания таймера, чтобы поставить следующий.";
+            }
+            AboutHeading { text: root.replay ? "Создайте свою историю" : "Общее полотно"; }
+            AboutText {
+                text: root.replay
+                    ? "Хотите участвовать в создании новых рисунков? Откройте игровое полотно, войдите в аккаунт и присоединяйтесь к другим участникам."
+                    : "Объединяйтесь с другими игроками, создавайте рисунки и общайтесь в чате. Другие участники могут менять поставленные вами пиксели; во время паузы и после завершения раунда рисование недоступно.";
+            }
+            if !root.replay: AboutHeading { text: "История рисунков"; }
+            if !root.replay: AboutText {
+                text: "В таймлапсах можно посмотреть, как менялось полотно, выбрать сезон и управлять скоростью воспроизведения.";
+            }
+            StyledText {
+                default-font-family: "Custom Font ttf 12h 1.0";
+                default-font-size: 16px;
+                default-color: black;
+                text: @markdown("[Играть в Пиксель Батл](https://pixelbattles.ru/)\n\n[Смотреть таймлапсы](https://pixelbattles.ru/timelapse/)");
+                link-clicked(url) => { root.open-link(url); }
+            }
+        }
+    }
+}

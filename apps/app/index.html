@@ -1,69 +1,234 @@
 <!doctype html>
 <html lang="ru" data-client="game">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>PIXEL BATTLE · Пиксель Батл %Y_S_E%</title>
-    <base data-trunk-public-url/>
-    <meta name="site-base" content="">
-    <link data-trunk rel="rust" href="Cargo.toml" data-wasm-opt="z" data-initializer="web/initializer.js">
-    <link data-trunk rel="copy-file" href="web/bridge.js">
-    <link data-trunk rel="copy-file" href="web/chat-font.mjs">
-    <link data-trunk rel="copy-file" href="../../assets/fonts/NotoSansJP.ttf">
-    <link data-trunk rel="copy-file" href="../../assets/fonts/NotoColorEmoji.ttf">
-    <link data-trunk rel="copy-file" href="web/timelapse.js">
-    <link data-trunk rel="copy-file" href="../../assets/eye-dropper.png">
-    <link data-trunk rel="copy-file" href="generated/palette.json">
-    <script>
-        const siteBase = document.querySelector('meta[name="site-base"]').content || new URL(document.baseURI).pathname;
-        document.documentElement.dataset.siteBase = siteBase;
-        const sitePath = location.pathname.startsWith(siteBase) ? '/' + location.pathname.slice(siteBase.length) : location.pathname;
-        document.documentElement.dataset.client = /^\/timelapse(?:\/|$)/.test(sitePath) ? 'timelapse' : /^\/tg(?:\/|$)/.test(sitePath) ? 'telegram' : 'game';
-    </script>
-    <style>
-        html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #d9d7ff; }
-        canvas { width: 100%; height: 100%; outline: none; touch-action: none; }
-        canvas[data-field-cursor="pointer"] { cursor: pointer !important; }
-        canvas[data-field-cursor="crosshair"] { cursor: crosshair !important; }
-        canvas[data-field-cursor="pick"] { cursor: url("eye-dropper.png") 9 22, crosshair !important; }
-        [hidden] { display: none !important; }
-        #fallback { padding: 1rem; font: 1rem system-ui; }
-    </style>
-    <script>
-        const telegramStartup = (() => {
-            const route = document.documentElement.dataset.client;
-            const existing = window.Telegram?.WebApp;
-            const hash = new URLSearchParams(location.hash.slice(1));
-            const enabled = route !== 'timelapse' && (route === 'telegram' || location.hostname.startsWith('tg.')
-                || hash.has('tgWebAppData') || Boolean(existing?.initData));
-            if (!enabled || existing) return { enabled, sdk: Promise.resolve(existing) };
 
-            const sdk = new Promise(resolve => {
-                const script = document.createElement('script');
-                script.src = 'https://telegram.org/js/telegram-web-app.js';
-                script.onload = () => resolve(window.Telegram?.WebApp);
-                script.onerror = () => resolve(undefined);
-                document.head.append(script);
-            });
-            return { enabled, sdk };
-        })();
-    </script>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<title>PIXEL BATTLE · Пиксель Батл %Y_S_E%</title>
+	<base data-trunk-public-url />
+	<meta name="site-base" content="">
+	<link data-trunk rel="rust" href="Cargo.toml" data-wasm-opt="z" data-initializer="web/initializer.js">
+	<link data-trunk rel="copy-file" href="web/bridge.js">
+	<link data-trunk rel="copy-file" href="web/chat-font.mjs">
+	<link data-trunk rel="copy-file" href="../../assets/fonts/NotoSansJP.ttf">
+	<link data-trunk rel="copy-file" href="../../assets/fonts/NotoColorEmoji.ttf">
+	<link data-trunk rel="copy-file" href="web/timelapse.js">
+	<link data-trunk rel="copy-file" href="../../assets/eye-dropper.png">
+	<link data-trunk rel="copy-file" href="../../assets/logo.svg">
+	<link data-trunk rel="copy-file" href="../../assets/404.webp">
+	<link data-trunk rel="copy-file" href="../../assets/about.svg">
+	<link data-trunk rel="copy-file" href="../../assets/fonts/CustomFont.ttf">
+	<link data-trunk rel="copy-file" href="generated/palette.json">
+	<script>
+		document.documentElement.dataset.js = 'enabled';
+		const siteBase = document.querySelector('meta[name="site-base"]').content || new URL(document.baseURI).pathname;
+		document.documentElement.dataset.siteBase = siteBase;
+		const sitePath = location.pathname.startsWith(siteBase) ? '/' + location.pathname.slice(siteBase.length) : location.pathname;
+		document.documentElement.dataset.client = /^\/timelapse(?:\/|$)/.test(sitePath) ? 'timelapse' : /^\/tg(?:\/|$)/.test(sitePath) ? 'telegram' : 'game';
+	</script>
+	<style>
+		html,
+		body {
+			margin: 0;
+			width: 100%;
+			height: 100%;
+			overflow: hidden;
+			background-color: #c5c4fe;
+			background-image: repeating-conic-gradient(#d9d7ff 0% 25%, #f4f4f4 0% 50%);
+			background-position: 0 0, 16px 16px;
+			background-size: 32px 32px;
+		}
+
+		canvas {
+			width: 100%;
+			height: 100%;
+			outline: none;
+			touch-action: none;
+		}
+
+		canvas[data-field-cursor="pointer"] {
+			cursor: pointer !important;
+		}
+
+		canvas[data-field-cursor="crosshair"] {
+			cursor: crosshair !important;
+		}
+
+		canvas[data-field-cursor="pick"] {
+			cursor: url("eye-dropper.png") 9 22, crosshair !important;
+		}
+
+		[hidden] {
+			display: none !important;
+		}
+
+		#fallback {
+			padding: 1rem;
+			font: 1rem system-ui;
+		}
+
+		@font-face {
+			font-family: 'Pixel Battle';
+			src: url('CustomFont.ttf') format('truetype');
+		}
+
+		html[data-js="enabled"] #about { display: none; }
+
+		#about {
+			position: fixed;
+			right: 8px;
+			top: 4px;
+			z-index: 10;
+			color: black;
+			font: 16px/1.4 'Pixel Battle', monospace;
+		}
+
+		#about[open] {
+			top: 44px;
+			width: min(420px, calc(100% - 22px));
+			border: 3px solid;
+			border-color: #b6b5eb #2d2d3a #2d2d3a #b6b5eb;
+			border-radius: 3px;
+			background: #aaa8d9;
+			padding-top: 31px;
+		}
+
+		#about[open]::before {
+			content: '';
+			position: absolute;
+			top: 7px;
+			left: 7px;
+			right: 37px;
+			height: 16px;
+			background: repeating-linear-gradient(to bottom, transparent 0 2px, #2d2d3a 2px 3px, #edeefc 3px 4px);
+		}
+
+		#about summary {
+			width: 32px;
+			height: 32px;
+			list-style: none;
+			cursor: pointer;
+		}
+		#about summary::-webkit-details-marker { display: none; }
+		#about summary img { width: 32px; height: 32px; }
+		#about[open] summary {
+			position: absolute;
+			top: 5px;
+			right: 8px;
+			width: 18px;
+			height: 19px;
+			border: 2px solid;
+			border-color: #b6b5eb #2d2d3a #2d2d3a #b6b5eb;
+			border-radius: 3px;
+			background: #9e9ecc;
+			text-align: center;
+			line-height: 19px;
+		}
+		#about[open] summary img { display: none; }
+		#about[open] summary::after { content: '×'; }
+
+		#about summary:focus-visible, #about a:focus-visible {
+			outline: 2px solid #5757ff;
+			outline-offset: 2px;
+		}
+
+		#about-content {
+			box-sizing: border-box;
+			max-height: calc(100dvh - 94px);
+			overflow-y: auto;
+			overscroll-behavior: contain;
+			margin: 0 4px 4px;
+			padding: 12px;
+			border: 2px solid;
+			border-color: #2d2d3a #b6b5eb #b6b5eb #2d2d3a;
+			border-radius: 5px;
+			background: #dbdbef;
+		}
+
+		#about h1 { font-size: 20px; line-height: 1.3; }
+		#about h2 { font-size: 16px; }
+		#about a { color: #5757ff; }
+	</style>
+	<script>
+		const telegramStartup = (() => {
+			const route = document.documentElement.dataset.client;
+			const existing = window.Telegram?.WebApp;
+			const hash = new URLSearchParams(location.hash.slice(1));
+			const enabled = route !== 'timelapse' && (route === 'telegram' || location.hostname.startsWith('tg.')
+				|| hash.has('tgWebAppData') || Boolean(existing?.initData));
+			if (!enabled || existing) return { enabled, sdk: Promise.resolve(existing) };
+
+			const sdk = new Promise(resolve => {
+				const script = document.createElement('script');
+				script.src = 'https://telegram.org/js/telegram-web-app.js';
+				script.onload = () => resolve(window.Telegram?.WebApp);
+				script.onerror = () => resolve(undefined);
+				document.head.append(script);
+			});
+			return { enabled, sdk };
+		})();
+	</script>
 </head>
+
 <body>
-    <canvas id="canvas" tabindex="0" aria-label="Пиксель Батл"></canvas>
-    <div id="fallback" hidden>Непредвиденная ошибка. <button type="button" onclick="location.reload()">Обновить</button></div>
-    <script>
-        addEventListener('TrunkApplicationStarted', async () => {
-            try {
-                const { boot } = await import(new URL('bridge.js', document.baseURI));
-                await boot(() => Promise.resolve(), window.wasmBindings.Client,
-                    fetch(new URL('palette.json', document.baseURI)).catch(() => null), telegramStartup);
-            } catch (error) {
-                console.error(error);
-                document.querySelector('#canvas').hidden = true;
-                document.querySelector('#fallback').hidden = false;
-            }
-        });
-    </script>
+	<noscript>
+		<style>
+			#canvas { display: none; }
+			.noscript-logo {
+				position: fixed;
+				top: 4px;
+				left: 4px;
+				width: 32px;
+				height: 32px;
+				z-index: 1;
+			}
+			.noscript-image {
+				position: fixed;
+				top: 50%;
+				left: 50%;
+				transform: translate(-50%, -50%);
+				max-width: calc(100% - 32px);
+				max-height: calc(100% - 80px);
+				object-fit: contain;
+			}
+		</style>
+		<img class="noscript-logo" src="logo.svg" alt="PIXEL BATTLE" width="32" height="32">
+		<img class="noscript-image" src="404.webp" alt="Для работы приложения включите JavaScript.">
+	</noscript>
+	<canvas id="canvas" tabindex="0" aria-label="Пиксель Батл"></canvas>
+	<details id="about">
+		<summary aria-label="Об игре — открыть или закрыть" title="Об игре"><img src="about.svg" alt="" width="32" height="32"></summary>
+		<article id="about-content">
+			<h1>Пиксель Батл — рисуйте вместе на общем полотне</h1>
+			<p>PIXEL BATTLE — бесплатная многопользовательская игра в пиксель-арт, вдохновлённая r/place.
+				Игроки рисуют на общем полотне: каждый поставленный пиксель виден остальным участникам.</p>
+			<h2>Как играть</h2>
+			<p>Войдите через Twitch, Discord, Steam, Telegram или VK, выберите цвет и точку на полотне.
+				После постановки пикселя дождитесь окончания таймера, чтобы поставить следующий.</p>
+			<h2>Общее полотно</h2>
+			<p>Объединяйтесь с другими игроками, создавайте рисунки и общайтесь в чате.
+				Другие участники могут менять поставленные вами пиксели; во время паузы и после завершения раунда рисование недоступно.</p>
+			<h2>История рисунков</h2>
+			<p>В <a href="/timelapse/">таймлапсах Пиксель Батла</a> можно посмотреть, как менялось полотно,
+				выбрать сезон и управлять скоростью воспроизведения.</p>
+			<nav aria-label="Разделы сайта"><a href="/">Играть в Пиксель Батл</a> · <a href="/timelapse/">Смотреть таймлапсы</a></nav>
+		</article>
+	</details>
+	<div id="fallback" hidden>Непредвиденная ошибка. <button type="button" onclick="location.reload()">Обновить</button>
+	</div>
+	<script>
+		addEventListener('TrunkApplicationStarted', async () => {
+			try {
+				const { boot } = await import(new URL('bridge.js', document.baseURI));
+				await boot(() => Promise.resolve(), window.wasmBindings.Client,
+					fetch(new URL('palette.json', document.baseURI)).catch(() => null), telegramStartup);
+			} catch (error) {
+				console.error(error);
+				document.querySelector('#canvas').hidden = true;
+				document.querySelector('#fallback').hidden = false;
+			}
+		});
+	</script>
 </body>
+
 </html>

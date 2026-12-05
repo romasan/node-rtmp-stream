@@ -1,5 +1,10 @@
 # Changelog
 
+## 05.12.2026
+- Styled the About window like other game panels, added a question-mark icon, and replaced the HTML panel with a draggable Slint window when JavaScript is enabled.
+- Added an HTML game guide, unique timelapse content and metadata, and consistent canonical URLs across SEO files.
+- Show the logo in the top-left corner and a centered 404 image when JavaScript is disabled.
+
 ## 29.11.2026
 - Centered the padded mascot image on the canvas corner, matched the reference size, and placed his hands above the field.
 - Added mascot to the Rust/Slint canvas corner, moving and scaling with the field and hidden when the snapshot is unavailable.

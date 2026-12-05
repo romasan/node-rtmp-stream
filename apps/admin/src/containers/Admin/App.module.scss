@@ -1,8 +1,10 @@
 @import "../../styles/mixins";
 
 .canvas.canvas {
-	background-image: unset;
-	background-color: #3c3c3c;
+	background-color: #c5c4fe;
+    background-image: repeating-conic-gradient(#3c3c3c 0% 25%, #1e1e1e 0% 50%);
+    background-position: 0 0, 16px 16px;
+    background-size: 32px 32px;
 }
 
 .layer {
