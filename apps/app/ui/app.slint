@@ -94,7 +94,8 @@ export struct PixelDetails {
 }
 
 component PixelTooltipText inherits Text {
-    height: 16px;
+    // Elision hides the entire line when fallback font metrics exceed its height.
+    height: Math.max(16px, self.preferred-height);
     color: black;
     font-family: "Custom Font ttf 12h 1.0";
     font-size: 16px;
@@ -118,9 +119,9 @@ component PixelTooltip inherits Rectangle {
         padding-left: 4px; padding-right: 4px;
         padding-top: 2px; padding-bottom: 2px;
         HorizontalLayout {
-            height: 16px; spacing: 3px;
-            if root.pixel.area != "": PlatformIcon { width: 12px; height: 12px; y: 2px; area: root.pixel.area; }
-            PixelTooltipText { text: root.pixel.label; }
+            height: Math.max(16px, author.preferred-height); spacing: 3px;
+            if root.pixel.area != "": PlatformIcon { width: 12px; height: 12px; y: (parent.height - self.height) / 2; area: root.pixel.area; }
+            author := PixelTooltipText { text: root.pixel.label; }
         }
         if root.pixel.time != "": PixelTooltipText { text: root.pixel.time; }
         if root.pixel.color-label != "": HorizontalLayout {
@@ -190,7 +191,7 @@ export component App inherits Window {
     in property <string> season-clock;
     in property <styled-text> finish-message;
     property <string> field-label: (root.cell-active && root.cell-coordinates != "" ? root.cell-coordinates + " " : "")
-        + "X" + Math.round(root.zoom * 10) / 10;
+        + "×" + Math.round(root.zoom * 10) / 10;
     in property <[ChatDay]> chat-days;
     in-out property <bool> chat-open;
     property <bool> stats-open;
@@ -452,6 +453,9 @@ export component App inherits Window {
 
     field-area(x, y) => {
         return (root.panel == 0 || (root.panel == 5 && root.picking)) && y > 40
+            && !(finish-banner.visible
+                && x * 1px >= finish-banner.x && x * 1px < finish-banner.x + finish-banner.width
+                && y * 1px >= finish-banner.y && y * 1px < finish-banner.y + finish-banner.height)
             && !root.window-at(0, x * 1px, y * 1px)
             && !root.window-at(1, x * 1px, y * 1px)
             && !root.window-at(2, x * 1px, y * 1px)
@@ -761,18 +765,25 @@ export component App inherits Window {
     }
 
     if !root.replay && root.has-deadline && !root.finished: Text {
-        x: (root.width - self.preferred-width) / 2;
-        y: root.mobile ? 39px : 15px;
+        // Include stroke corners and a rounding margin in the text item's clip bounds.
+        property <length> outline-padding: 2 * self.stroke-width + 1px;
+        width: self.preferred-width + 2 * self.outline-padding;
+        height: self.preferred-height + 2 * self.outline-padding;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        x: (root.width - self.width) / 2;
+        y: (root.mobile ? 39px : 15px) - self.outline-padding;
         text: root.season-clock;
         font-family: "Custom Font ttf 12h 1.0";
         font-size: root.mobile ? 32px : 48px;
         color: white;
         stroke: black;
-        stroke-width: 2px;
+        stroke-width: 1px;
         stroke-style: outside;
     }
 
-    if !root.replay && root.finished: Rectangle {
+    finish-banner := Rectangle {
+        visible: !root.replay && root.finished;
         x: (root.width - self.width) / 2;
         y: 50px;
         width: root.mobile ? Math.min(root.width, root.width * 0.9 + 20px)

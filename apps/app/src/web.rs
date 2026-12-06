@@ -860,7 +860,8 @@ impl Client {
                 let markdown = crate::game_clock::finish_markdown(text);
                 self.ui.set_finish_message(
                     StyledText::parse_interpolated::<StyledText>(&markdown, &[])
-                        .unwrap_or_else(|_| string_to_styled_text(text.to_owned())),
+                        .unwrap_or_else(|_| string_to_styled_text(text.to_owned()))
+                        .with_link_hover_color(slint::Color::from_rgb_u8(152, 226, 255)),
                 );
                 if self.ui.get_telegram() && session.need_authorize && !session.is_authorized {
                     telegram_auth();

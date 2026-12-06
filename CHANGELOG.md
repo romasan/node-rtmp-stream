@@ -1,6 +1,16 @@
 # Changelog
 
+## 06.12.2026
+- Let pixel tooltip author rows grow to fit fallback font metrics instead of hiding Japanese names and emoji.
+- Load Japanese and emoji fallback fonts before showing pixel tooltip authors, even when chat has not been opened.
+
 ## 05.12.2026
+- Increased season timer padding to preserve outline corners at the left edge.
+- Fixed clipping around the season timer outline and reduced its thickness from 2px to 1px.
+- Limited link hover highlighting to the season-finished banner; chat and other styled links retain their original colors.
+- Documented disabling Secure session cookies for local HTTP development to avoid Safari reconnect loops.
+- Open external season-finished links in a new tab while keeping platform and timelapse links in the current tab.
+- Blocked canvas gestures beneath the season-finished banner and restored the React link hover color.
 - Removed unused `config.json` keys and fixed the admin stream freeze toggle rejecting requests without `withBg`.
 - Moved the admin tools icon back to the last position in the top toolbar, after About.
 - Fixed clipped bottom and right corners of mobile palette swatches by rounding the inner bevel contour.

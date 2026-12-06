@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
 
 /// Styled text that has been parsed and seperated into paragraphs
-#[repr(transparent)]
+#[repr(C)]
 #[derive(Debug, PartialEq, Clone, Default)]
 pub struct StyledText {
     /// Paragraphs of styled text
     pub(crate) paragraphs: crate::SharedVector<i_slint_common::styled_text::StyledTextParagraph>,
+    pub(crate) link_hover_color: Option<crate::Color>,
 }
 
 #[cfg(feature = "std")]
@@ -18,7 +19,16 @@ impl StyledText {
         Ok(Self {
             paragraphs: i_slint_common::styled_text::parse_interpolated(format_string, args)
                 .collect::<Result<crate::SharedVector<_>, _>>()?,
+            link_hover_color: None,
         })
+    }
+}
+
+impl StyledText {
+    /// Opt this text into link hover highlighting; ordinary styled text is unchanged.
+    pub fn with_link_hover_color(mut self, color: crate::Color) -> Self {
+        self.link_hover_color = Some(color);
+        self
     }
 }
 
@@ -98,6 +108,7 @@ pub fn string_to_styled_text(_string: alloc::string::String) -> StyledText {
     {
         StyledText {
             paragraphs: [i_slint_common::styled_text::paragraph_from_plain_text(_string)].into(),
+            link_hover_color: None,
         }
     }
     #[cfg(not(feature = "std"))]

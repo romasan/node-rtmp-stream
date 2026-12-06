@@ -86,6 +86,10 @@ Slint запускается из `apps/app/index.html`, а браузерный
 4. Ответы API: `ok`, `fail`, `skip`, `await`, `paused`, `timeout`.
 5. Клиент показывает таймер до следующего пикселя прямо на канвасе.
 
+Подсказка пикселя показывает автора, время и цвет. Перед показом имени Rust/Slint-клиент загружает резервные шрифты `NotoSansJP.ttf` и `NotoColorEmoji.ttf` для японских символов и эмодзи, даже если чат ещё не открывали. Повторные подсказки используют уже загруженные шрифты. Высота строки имени подстраивается под метрики шрифта, чтобы японские символы и эмодзи не скрывались целиком.
+
+Сообщение о завершении сезона перекрывает жесты полотна в пределах всего чёрного блока, включая отступы: клик и прокрутка по нему не меняют масштаб полотна. Ссылки остаются кликабельными и при наведении меняют цвет с белого на `rgb(152, 226, 255)`, как в React-версии. Внешние HTTP/HTTPS-ссылки открываются в новой вкладке, а ссылки текущего сайта и `pixelbattles.ru`/`www.pixelbattles.ru` — в текущей. Ссылки на таймлапс используют локальный маршрут клиента и сохраняют параметры запроса и hash.
+
 ### 4. Авторизация
 
 - Доступные провайдеры: **Twitch, Discord, Steam, Telegram, VK** (`apps/server/api/auth/`).
@@ -258,7 +262,7 @@ npm run check         # TypeScript, native Rust и wasm32
 npm test              # JS- и Rust-тесты
 ```
 
-Отдельные production-сборки: `npm run build:app`, `npm run build:admin`, `npm run build:server`. Тесты сервера, Slint и админки можно запускать отдельно: `npm run test:server`, `npm run test:app` и `node --test scripts/tests/*.test.cjs` (входят в `npm test`). TypeScript админки проверяется через `npm run check`. Для Slint также доступны `trunk serve` и `trunk build --release` из `apps/app/`. Единый адрес для игры, админки и страниц входа/выхода — `http://localhost:1234/`. Прокси направляет игру в Trunk на порту 1420, админку и страницы авторизации в Parcel на порту 1235, API и WebSocket — на `127.0.0.1:8080`. Для переходов после авторизации установите в локальном `apps/server/config.json` значения `server.host` и `server.origin` в `http://localhost:1234`. Для тестового локального входа включите `localAuth: true`; учётные записи для разработки указаны в `apps/server/api/auth/local.ts`.
+Отдельные production-сборки: `npm run build:app`, `npm run build:admin`, `npm run build:server`. Тесты сервера, Slint и админки можно запускать отдельно: `npm run test:server`, `npm run test:app` и `node --test scripts/tests/*.test.cjs` (входят в `npm test`). TypeScript админки проверяется через `npm run check`. Для Slint также доступны `trunk serve` и `trunk build --release` из `apps/app/`. Единый адрес для игры, админки и страниц входа/выхода — `http://localhost:1234/`. Прокси направляет игру в Trunk на порту 1420, админку и страницы авторизации в Parcel на порту 1235, API и WebSocket — на `127.0.0.1:8080`. Для переходов после авторизации установите в локальном `apps/server/config.json` значения `server.host` и `server.origin` в `http://localhost:1234`. При локальном запуске по HTTP установите `server.secure: false`: иначе cookie сессии получает флаг `Secure`, который Safari может отклонить на HTTP, и WebSocket будет постоянно переподключаться. Для HTTPS в production используйте `server.secure: true`. Для тестового локального входа включите `localAuth: true`; учётные записи для разработки указаны в `apps/server/api/auth/local.ts`.
 
 `npm run tools <команда>` запускает существующие утилиты; `npm run build:twitch` упаковывает Twitch extension. `npm start` собирает сервер и запускает его через pm2. Хук pre-commit выполняет `npm run check` и `npm test`.
 
@@ -266,14 +270,14 @@ GitHub Actions устанавливает зависимости через `npm
 
 ### Локальная копия Slint (`vendor/slint-core`)
 
-Slint 1.16 не распознаёт клик по ссылке в чате, если ссылка перенесена на несколько строк. Поэтому `i-slint-core` подключён через `[patch.crates-io]` в корневом `Cargo.toml` из локальной копии `vendor/slint-core` (исправление — в `textlayout/sharedparley.rs`).
+Slint 1.16 не распознаёт клик по ссылке в чате, если ссылка перенесена на несколько строк. Поэтому `i-slint-core` подключён через `[patch.crates-io]` в корневом `Cargo.toml` из локальной копии `vendor/slint-core` (исправление — в `textlayout/sharedparley.rs`). В `styled_text.rs` и `items/text.rs` также добавлена явно включаемая подсветка ссылок через `StyledText::with_link_hover_color`. Она включена только для сообщения о завершении сезона в `apps/app/src/web.rs`, цвет — `rgb(152, 226, 255)`. Ссылки в чате и остальных блоках сохраняют прежнее поведение; при уходе курсора исходный цвет ссылки в сообщении восстанавливается.
 
 При обновлении Slint:
 
 1. Обновите закреплённые версии Slint в `apps/app/Cargo.toml`.
-2. Удалите секцию `[patch.crates-io]` и выполните `cargo test --test wrapped_chat_link` — тест проверяет клики по разным строкам одной ссылки.
-3. Если тест проходит, ошибка в новой версии уже устранена — удалите `vendor/slint-core`.
-4. Если нет — обновите локальную копию под новую версию, перенесите исправление, восстановите подмену и повторите тест.
+2. Временно удалите секцию `[patch.crates-io]` и выполните `cargo test --test wrapped_chat_link --test finish_message` — тесты проверяют клики по разным строкам ссылки, подсветку при наведении и защиту полотна под сообщением.
+3. Если оба теста проходят, исправления больше не нужны — удалите `vendor/slint-core`.
+4. Если нет — обновите локальную копию под новую версию, перенесите необходимые исправления, восстановите подмену и повторите тесты.
 5. После обновления проверьте `npm run test:app` и `npm run build:app`, обновите `Cargo.lock` и убедитесь, что подмена указывает на нужную версию.
 
 ---

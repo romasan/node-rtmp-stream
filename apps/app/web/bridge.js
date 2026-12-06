@@ -47,8 +47,10 @@ export function open_finish_link(url) {
         || /^(www\.)?pixelbattles\.ru$/.test(target.hostname);
     if (site && /^\/timelapse\/?$/.test(target.pathname)) {
         location.assign(timelapsePath + target.search + (target.hash || location.hash));
-    } else {
+    } else if (site) {
         location.assign(target.href);
+    } else {
+        window.open(target.href, '_blank', 'noopener,noreferrer');
     }
 }
 
@@ -208,6 +210,9 @@ export function inspect_pixel(x, y, finished) {
                 client.pixel_details(x, y, finished, label, '', '', '');
                 return;
             }
+            // Register fallback glyphs before Slint lays out the author, even if chat was never opened.
+            await Promise.allSettled([loadChatFont(), loadEmojiFont()]);
+            if (controller.signal.aborted) return;
             const area = ['twitch', 'discord', 'steam', 'telegram', 'vk'].includes(pixel.area) ? pixel.area : '';
             const time = finished ? pixelDate(pixel.time) : pixelAge(pixel.time);
             client.pixel_details(x, y, finished, pixel.name ?? '', area, time, pixel.color ?? '');

@@ -244,6 +244,8 @@ pub struct StyledTextItem {
     pub vertical_alignment: Property<TextVerticalAlignment>,
     pub link_clicked: Callback<StringArg>,
     pub link_color: Property<Color>,
+    // Local UI behavior: keep hover reactive without changing the Slint compiler API.
+    pub hovered_link: Property<SharedString>,
     pub cached_rendering_data: CachedRenderingData,
 }
 
@@ -291,16 +293,29 @@ impl Item for StyledTextItem {
         let find_link = |position: &LogicalPoint| {
             let window_inner = WindowInner::from_pub(window_adapter.window());
             let scale_factor = crate::lengths::ScaleFactor::new(window_inner.scale_factor());
+            // Resolve reactive geometry before borrowing the font context: hover can
+            // invalidate preferred sizes, which also need the context to update.
+            let size = LogicalSize::from_lengths(self.width(), self.height());
             crate::textlayout::sharedparley::link_under_cursor(
                 &mut window_inner.context().font_context().borrow_mut(),
                 scale_factor,
                 self,
                 self_rc,
-                LogicalSize::from_lengths(self.width(), self.height()),
+                size,
                 *position * scale_factor,
                 None,
             )
         };
+        #[cfg(feature = "shared-parley")]
+        match event {
+            MouseEvent::Moved { position, is_touch: false } if self.text().link_hover_color.is_some() => {
+                self.hovered_link.set(find_link(position).unwrap_or_default().into());
+            }
+            MouseEvent::Exit | MouseEvent::Moved { is_touch: true, .. } => {
+                self.hovered_link.set(SharedString::default());
+            }
+            _ => {}
+        }
         match event {
             #[cfg(feature = "shared-parley")]
             MouseEvent::Released {
@@ -401,7 +416,22 @@ impl HasFont for StyledTextItem {
 
 impl RenderString for StyledTextItem {
     fn text(self: Pin<&Self>) -> PlainOrStyledText {
-        PlainOrStyledText::Styled(self.text())
+        let mut text = self.text();
+        let hovered_link = self.hovered_link();
+        if let Some(hover_color) = text.link_hover_color.filter(|_| !hovered_link.is_empty()) {
+            use i_slint_common::styled_text::{FormattedSpan, Style};
+            for paragraph in text.paragraphs.make_mut_slice() {
+                for (range, url) in &paragraph.links {
+                    if url == hovered_link.as_str() {
+                        paragraph.formatting.push(FormattedSpan {
+                            range: range.clone(),
+                            style: Style::Color(hover_color.as_argb_encoded()),
+                        });
+                    }
+                }
+            }
+        }
+        PlainOrStyledText::Styled(text)
     }
 }
 

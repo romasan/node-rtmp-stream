@@ -39,6 +39,17 @@ fn clicks_work_on_every_line_of_a_wrapped_link() {
         let mut pixels = vec![slint::platform::software_renderer::Rgb565Pixel::default(); 200 * 100];
         renderer.render(&mut pixels, 200);
     });
+    let render = || {
+        window.request_redraw();
+        let mut pixels = vec![slint::Rgb8Pixel::default(); 200 * 100];
+        window.draw_if_needed(|renderer| { renderer.render(&mut pixels, 200); });
+        pixels.into_iter().map(|p| (p.r, p.g, p.b)).collect::<Vec<_>>()
+    };
+    let before_hover = render();
+    window.window().dispatch_event(WindowEvent::PointerMoved {
+        position: LogicalPosition::new(10., 16.),
+    });
+    assert!(render() == before_hover, "ordinary links retain their color on hover");
     for y in [16., 40.] {
         for x in (2..178).step_by(4) {
             let position = LogicalPosition::new(x as f32, y);
