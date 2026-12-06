@@ -1,6 +1,11 @@
 # Changelog
 
 ## 06.12.2026
+- Replace text WebSocket heartbeats with single-byte binary ping 0x06 and pong 0x07 in the game, admin and server.
+- Document distinct localhost, IPv4 and IPv6 development origins to prevent WebSocket rejection on 127.0.0.1.
+- Report rejected WebSocket sessions with close code 1008 and log browser close details to diagnose reconnect loops.
+- Accept the configured site host as a WebSocket origin and document the Trunk development origin to prevent local reconnect loops.
+- Move pixel placement to WebSocket protobuf commands with correlated results, preserving authorization, cooldown, IP limits and bans.
 - Let pixel tooltip author rows grow to fit fallback font metrics instead of hiding Japanese names and emoji.
 - Load Japanese and emoji fallback fonts before showing pixel tooltip authors, even when chat has not been opened.
 

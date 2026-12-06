@@ -176,7 +176,9 @@
 								"init",
 								"chatMessage",
 								"pause",
-								"expand"
+								"expand",
+								"placePixel",
+								"placePixelResult"
 							]
 						}
 					},
@@ -208,6 +210,46 @@
 						"expand": {
 							"type": "Expand",
 							"id": 7
+						},
+						"placePixel": {
+							"type": "PlacePixel",
+							"id": 8
+						},
+						"placePixelResult": {
+							"type": "PlacePixelResult",
+							"id": 9
+						}
+					}
+				},
+				"PlacePixel": {
+					"fields": {
+						"x": {
+							"type": "sint32",
+							"id": 1
+						},
+						"y": {
+							"type": "sint32",
+							"id": 2
+						},
+						"color": {
+							"type": "string",
+							"id": 3
+						},
+						"requestId": {
+							"type": "uint32",
+							"id": 4
+						}
+					}
+				},
+				"PlacePixelResult": {
+					"fields": {
+						"requestId": {
+							"type": "uint32",
+							"id": 1
+						},
+						"status": {
+							"type": "string",
+							"id": 2
 						}
 					}
 				}

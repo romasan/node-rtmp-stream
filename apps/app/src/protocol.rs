@@ -4,7 +4,7 @@ use serde::Deserialize;
 
 #[derive(Clone, PartialEq, Message)]
 struct Frame {
-    #[prost(oneof = "Body", tags = "1, 2, 3, 4, 5, 6, 7")]
+    #[prost(oneof = "Body", tags = "1, 2, 3, 4, 5, 6, 7, 8, 9")]
     body: Option<Body>,
 }
 
@@ -24,6 +24,10 @@ enum Body {
     Pause(Pause),
     #[prost(message, tag = "7")]
     Expand(Extent),
+    #[prost(message, tag = "8")]
+    Place(PlacePixel),
+    #[prost(message, tag = "9")]
+    PlaceResult(PlacePixelResult),
 }
 
 #[derive(Clone, PartialEq, Message)]
@@ -34,6 +38,26 @@ struct Pixel {
     y: i32,
     #[prost(uint32, tag = "3")]
     rgb: u32,
+}
+
+#[derive(Clone, PartialEq, Message)]
+struct PlacePixel {
+    #[prost(sint32, tag = "1")]
+    x: i32,
+    #[prost(sint32, tag = "2")]
+    y: i32,
+    #[prost(string, tag = "3")]
+    color: String,
+    #[prost(uint32, tag = "4")]
+    request_id: u32,
+}
+
+#[derive(Clone, PartialEq, Message)]
+struct PlacePixelResult {
+    #[prost(uint32, tag = "1")]
+    request_id: u32,
+    #[prost(string, tag = "2")]
+    status: String,
 }
 
 #[derive(Clone, PartialEq, Message)]
@@ -133,6 +157,7 @@ pub enum Event {
     Cooldown(u32),
     Online(u32),
     Pause(bool),
+    PlaceResult(u32, String),
 }
 
 #[derive(Debug, PartialEq, Deserialize)]
@@ -171,6 +196,8 @@ pub fn binary(bytes: &[u8]) -> Option<Event> {
         Body::Cooldown(number) => Event::Cooldown(number.value),
         Body::Online(number) => Event::Online(number.value),
         Body::Pause(pause) => Event::Pause(pause.paused),
+        Body::PlaceResult(result) => Event::PlaceResult(result.request_id, result.status),
+        Body::Place(_) => return None,
     })
 }
 
@@ -208,9 +235,28 @@ pub fn text(text: &str) -> Option<Event> {
     })
 }
 
+pub fn place_pixel(x: i32, y: i32, color: &str, request_id: u32) -> Vec<u8> {
+    Frame {
+        body: Some(Body::Place(PlacePixel {
+            x,
+            y,
+            color: color.into(),
+            request_id,
+        })),
+    }
+    .encode_to_vec()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn encodes_pixel_command_with_signed_coordinates_and_palette_key() {
+        assert_eq!(place_pixel(-2, 25, "red", 7), vec![
+            66, 11, 8, 3, 16, 50, 26, 3, 114, 101, 100, 32, 7
+        ]);
+    }
 
     #[test]
     fn decodes_frames_encoded_by_shared_protobuf_schema() {
@@ -232,6 +278,15 @@ mod tests {
     }
 
     #[test]
+    fn decodes_placement_result_and_ignores_client_command_as_server_event() {
+        assert_eq!(
+            binary(&[74, 6, 8, 7, 18, 2, 111, 107]),
+            Some(Event::PlaceResult(7, "ok".into()))
+        );
+        assert_eq!(binary(&place_pixel(-2, 25, "red", 7)), None);
+    }
+
+    #[test]
     fn handles_legacy_text_and_heartbeat() {
         assert_eq!(text("3"), None);
         assert_eq!(
@@ -248,8 +303,8 @@ mod tests {
     fn guest_init_without_name_matches_server_protobuf() {
         // server/utils/wsProtocol.ts encodes this guest init with an empty name.
         let bytes = [
-            34, 36, 58, 23, 8, 144, 3, 16, 144, 3, 24, 246, 1, 32, 179, 2, 42, 9, 67, 79, 76,
-            79, 82, 83, 95, 51, 50, 82, 7, 84, 73, 77, 69, 79, 85, 84, 88, 1,
+            34, 36, 58, 23, 8, 144, 3, 16, 144, 3, 24, 246, 1, 32, 179, 2, 42, 9, 67, 79, 76, 79,
+            82, 83, 95, 51, 50, 82, 7, 84, 73, 77, 69, 79, 85, 84, 88, 1,
         ];
         let guest = r#"{"event":"init","payload":{
             "countdown":0,"isAuthorized":false,

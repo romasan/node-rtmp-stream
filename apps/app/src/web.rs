@@ -75,6 +75,7 @@ extern "C" {
     fn navigate(path: &str);
     fn open_finish_link(url: &str);
     fn place_pixel(x: i32, y: i32, color: &str);
+    fn pixel_result(request_id: u32, status: &str);
     fn inspect_pixel(x: i32, y: i32, finished: bool);
     fn cancel_pixel_inspection();
     fn save_color(slot: &str, color: &str);
@@ -356,6 +357,10 @@ impl Client {
             state,
             _timer: timer,
         })
+    }
+
+    pub fn encode_pixel_request(&self, x: i32, y: i32, color: &str, request_id: u32) -> Vec<u8> {
+        protocol::place_pixel(x, y, color, request_id)
     }
 
     pub fn binary(&self, bytes: &[u8]) {
@@ -935,6 +940,12 @@ impl Client {
             Event::Online(count) => {
                 self.ui.set_status(format!("Онлайн {count}").into());
                 self.ui.set_online_count(count.min(i32::MAX as u32) as i32);
+                return;
+            }
+            Event::PlaceResult(request_id, status) => {
+                // The JS callback can call pixel_placed(), which borrows state again.
+                drop(state);
+                pixel_result(request_id, &status);
                 return;
             }
             Event::Pause(paused) => {

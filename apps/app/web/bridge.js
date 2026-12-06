@@ -19,6 +19,7 @@ let heartbeat;
 let contextTimer;
 let halted = false;
 let placing = false;
+let nextPixelRequestId = 0;
 let authenticating = false;
 let telegramSdk;
 let palette = {};
@@ -88,6 +89,7 @@ function fail(error) {
     cancel_stats();
     cancel_pixel_inspection();
     replay?.removeSeasonPicker();
+    cancel_pixel_placement();
     socket?.close();
     canvas.hidden = true;
     document.querySelector('#fallback').hidden = false;
@@ -225,33 +227,48 @@ export function inspect_pixel(x, y, finished) {
 
 export async function place_pixel(x, y, color) {
     if (placing || !initialized || contextTimer !== undefined) return;
-    placing = true;
-    const scheme = client.scheme();
-    const rgb = palette[scheme]?.[color] ?? color;
-    const connection = socket;
-    try {
-        const response = await request('/pix', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ x, y, color }),
-        });
-        const answer = await response.text();
-        if (answer === 'ok' && connection === socket && scheme === client.scheme()) {
-            client.pixel_placed(x, y, rgb);
-        }
-        const status = {
-            fail: 'Не удалось поставить пиксель',
-            skip: 'Пиксель пропущен',
-            await: 'Дождитесь окончания таймера',
-            paused: 'Игра на паузе',
-            timeout: 'Игра завершена',
-        }[answer];
-        if (status) client.status(status);
-    } catch {
+    if (socket?.readyState !== WebSocket.OPEN) {
         client.status('Пиксель не отправлен');
-    } finally {
-        placing = false;
+        return;
     }
+    const scheme = client.scheme();
+    const requestId = nextPixelRequestId = (nextPixelRequestId + 1) >>> 0;
+    const pending = { requestId, x, y, rgb: palette[scheme]?.[color] ?? color, scheme, connection: socket };
+    placing = pending;
+    pending.timer = setTimeout(() => {
+        if (placing !== pending) return;
+        cancel_pixel_placement();
+        client.status('Не получен ответ на постановку пикселя');
+        reconnect();
+    }, 15000);
+    try {
+        socket.send(client.encode_pixel_request(x, y, color, requestId));
+    } catch {
+        cancel_pixel_placement();
+        client.status('Пиксель не отправлен');
+    }
+}
+
+export function cancel_pixel_placement() {
+    if (placing) clearTimeout(placing.timer);
+    placing = false;
+}
+
+export function pixel_result(requestId, answer) {
+    const pending = placing;
+    if (!pending || pending.requestId !== requestId || pending.connection !== socket) return;
+    cancel_pixel_placement();
+    if (answer === 'ok' && pending.scheme === client.scheme()) {
+        client.pixel_placed(pending.x, pending.y, pending.rgb);
+    }
+    const status = {
+        fail: 'Не удалось поставить пиксель',
+        skip: 'Пиксель пропущен',
+        await: 'Дождитесь окончания таймера',
+        paused: 'Игра на паузе',
+        timeout: 'Игра завершена',
+    }[answer];
+    if (status) client.status(status);
 }
 
 const loadChatFont = createChatFontLoader(
@@ -388,6 +405,7 @@ function reconnect() {
     clearTimeout(connectTimer);
     sessionRequest?.abort();
     snapshotRequest?.abort();
+    cancel_pixel_placement();
     const previousSocket = socket;
     socket = null;
     previousSocket?.close();
@@ -436,7 +454,7 @@ async function connect(attempt) {
             lastSocketActivity = Date.now();
             heartbeat = setInterval(() => {
                 if (connection.readyState !== WebSocket.OPEN || Date.now() - lastSocketActivity >= heartbeatTimeout) reconnect();
-                else connection.send('2');
+                else connection.send(Uint8Array.of(6));
             }, 10000);
         };
         connection.onmessage = ({ data }) => {
@@ -444,11 +462,17 @@ async function connect(attempt) {
             lastSocketActivity = Date.now();
             const wasInitialized = initialized;
             if (typeof data === 'string') client.text(data);
-            else client.binary(new Uint8Array(data));
+            else {
+                const bytes = new Uint8Array(data);
+                if (bytes.length === 1 && bytes[0] === 7) return;
+                client.binary(bytes);
+            }
             if (!wasInitialized && initialized) void history();
         };
-        connection.onclose = () => {
-            if (socket === connection) reconnect();
+        connection.onclose = ({ code, reason, wasClean }) => {
+            if (socket !== connection) return;
+            console.warn('Game WebSocket closed', { code, reason, wasClean, initialized });
+            reconnect();
         };
     } catch {
         if (!controller.signal.aborted) reconnect();

@@ -4,7 +4,7 @@ import { decodeWsMessage } from './wsProtocol';
 let ws: WebSocket | null = null;
 
 const reduceMessage = ({ data }: MessageEvent) => {
-	if (data === '3') {
+	if (data instanceof ArrayBuffer && data.byteLength === 1 && new Uint8Array(data)[0] === 7) {
 		return;
 	}
 
@@ -28,7 +28,7 @@ const reduceMessage = ({ data }: MessageEvent) => {
 
 const ping = () => {
 	if (ws) {
-		ws.send('2');
+		ws.send(Uint8Array.of(6));
 	}
 };
 

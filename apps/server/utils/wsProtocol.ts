@@ -11,6 +11,12 @@ export const encodeWsMessage = (event: string, payload: any): Uint8Array | null 
 	let message: any;
 
 	switch (event) {
+		case 'placePixel':
+			message = { placePixel: payload };
+			break;
+		case 'placePixelResult':
+			message = { placePixelResult: payload };
+			break;
 		case 'drawPix':
 			message = { drawPix: { ...payload, color: toColorNumber(payload.color) } };
 			break;
@@ -86,6 +92,10 @@ export const decodeWsMessage = (data: Uint8Array) => {
 		oneofs: true,
 		longs: Number,
 	});
+
+	if (message.body === 'placePixel' || message.body === 'placePixelResult') {
+		return { event: message.body, payload: message[message.body] };
+	}
 
 	if (message.body === 'drawPix') {
 		return {

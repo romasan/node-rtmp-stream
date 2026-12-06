@@ -16,11 +16,16 @@ import {
 } from './auth';
 import { getExpand } from './expands';
 import { getValue } from './values';
-import { encodeWsMessage } from './wsProtocol';
+import { placePixel } from './placePixel';
+import { Log } from './log';
+import { encodeWsMessage, decodeWsMessage } from './wsProtocol';
 
 const {
 	server: {
 		port,
+		origin,
+		host,
+		originAlias = [],
 		secure,
 		activityDuration,
 		maxConnectionsWithOneIP,
@@ -29,6 +34,8 @@ const {
 	finishTimeStamp,
 	finishText,
 } = require('../config.json');
+
+const siteOrigin = host ? new URL(host).origin : undefined;
 
 let webServer = null;
 let wss: WebSocket.Server | null = null;
@@ -270,9 +277,16 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 
 	wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
 		const token = getToken(req);
+		const requestOrigin = req.headers.origin;
+		if (requestOrigin && requestOrigin !== origin && requestOrigin !== siteOrigin && !originAlias.includes(requestOrigin)) {
+			Log('Error: WebSocket origin not allowed', requestOrigin);
+			ws.close(1008, 'Origin not allowed');
+			return;
+		}
 
 		if (!checkSession(token, true)) {
-			ws.close();
+			Log('Error: WebSocket session rejected', { origin: requestOrigin, hasToken: Boolean(token) });
+			ws.close(1008, 'Invalid session');
 
 			return;
 		}
@@ -314,13 +328,23 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 
 		broadcastOnline();
 
-		ws.on('message', (buf: Buffer) => {
-			const raw = buf.toString();
-
-			if (raw === '2') {
-				ws.send(3);
+		ws.on('message', (buf: Buffer, isBinary: boolean) => {
+			if (isBinary && buf.length === 1 && buf[0] === 6) {
+				ws.send(Buffer.from([7]));
 
 				return;
+			}
+			if (!isBinary) return;
+			try {
+				const message = decodeWsMessage(buf);
+				// Server broadcast events can never be used as drawing commands.
+				if (message?.event !== 'placePixel') return;
+				const { requestId } = message.payload;
+				const status = placePixel(req, token, message.payload);
+				ws.send(encodeWsMessage('placePixelResult', { requestId, status })!);
+			} catch (error) {
+				Log('Error: invalid pixel WebSocket command', error);
+				ws.close(1007, 'Invalid pixel command');
 			}
 		});
 	});

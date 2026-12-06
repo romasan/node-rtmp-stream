@@ -53,6 +53,8 @@ package.json          npm workspaces и общие команды
 
 Slint запускается из `apps/app/index.html`, а браузерный мост `apps/app/web/bridge.js` загружает палитру, запрашивает сессию через `/start` и подключает WebSocket. В production API находится на `api.<host>`; в разработке Trunk и админка проксируют HTTP и WebSocket на порт 8080. Схема protobuf используется сервером и React-админкой, соответствующие Rust-типы описаны в `apps/app/src/protocol.rs`.
 
+Heartbeat игры и админки использует бинарные WebSocket-сообщения из одного байта: клиент отправляет `0x06` (ping) каждые 10 секунд, сервер отвечает `0x07` (pong). Это значения байтов, а не ASCII-цифры и не protobuf-сообщения; они обрабатываются до protobuf-декодера. Игра переподключается, если от сервера нет сообщений 30 секунд.
+
 При отключённом JavaScript блок `<noscript>` показывает логотип в левом верхнем углу и изображение `assets/404.webp` по центру экрана. Размер изображения ограничен размерами экрана; оба файла копируются в сборку Trunk.
 
 Кнопка с иконкой вопроса в правом верхнем углу открывает окно «Об игре»: описание проекта, инструкции по игре и ссылки на главную и таймлапсы. В Slint окно использует общую рамку `PlayerWindow`, поддерживает перетаскивание, прокрутку и порядок наложения с чатом и статистикой. Компонент — `apps/app/ui/about.slint`, иконка — `assets/about.svg`.
@@ -73,18 +75,22 @@ Slint запускается из `apps/app/index.html`, а браузерный
 ### 3. Постановка пикселя
 
 1. Игрок выбирает цвет в палитре (`Palette`), кликает по полотну.
-2. `PUT /pix` (`apps/server/api/pix.ts`) проверяет:
+2. Клиент отправляет бинарное protobuf-событие `placePixel` через уже открытый WebSocket. Обработчик `apps/server/utils/placePixel.ts` при каждом событии проверяет:
    - не завершилось ли время раунда (`finishTimeStamp`);
    - не на паузе ли сервер (`paused`);
-   - авторизацию пользователя;
+   - готовность сервера, действующую сессию и авторизацию пользователя;
    - наличие WebSocket-соединения;
    - rate-limit по IP;
-   - бан по нику;
-   - корректность координат/цвета;
+   - баны по сессии, IP и нику, включая выданные после подключения;
+   - целочисленные координаты в границах текущего полотна и допустимый цвет палитры (RGB `#rrggbb` для truecolor);
    - **кулдаун пикселя** (`getExpiration()` / `updateClientCountdown()`).
 3. Если всё ок — `drawPix()` обновляет полотно, пишет в статистику и шлёт `drawPix` всем подключённым.
-4. Ответы API: `ok`, `fail`, `skip`, `await`, `paused`, `timeout`.
+4. Сервер отвечает только отправившему соединению protobuf-событием `placePixelResult`: `ok`, `fail`, `skip`, `await`, `paused`, `timeout`. Проверка КД, рисование и установка нового КД выполняются синхронно.
 5. Клиент показывает таймер до следующего пикселя прямо на канвасе.
+
+В `shared/ws-schema.json` команда `placePixel` занимает поле 8 сообщения `WsMessage`: `x`/`y` (`sint32`), `color` (ключ палитры или RGB-строка), `requestId` (`uint32`). Ответ `placePixelResult` занимает поле 9 и содержит `requestId` и `status`. Token, IP и автор берутся сервером из сессии WebSocket, а не из команды. Подключения браузера разрешены с origin адреса `server.host`, а также с `server.origin` или `server.originAlias`; клиенты без заголовка Origin также поддерживаются.
+
+Клиент ждёт один ответ за раз; при отключении или таймауте в 15 секунд снимает ожидание без автоматической повторной постановки. `GET /pix?x=…&y=…` по-прежнему возвращает сведения о пикселе, а `PUT /pix` больше не поддерживается (HTTP 405).
 
 Подсказка пикселя показывает автора, время и цвет. Перед показом имени Rust/Slint-клиент загружает резервные шрифты `NotoSansJP.ttf` и `NotoColorEmoji.ttf` для японских символов и эмодзи, даже если чат ещё не открывали. Повторные подсказки используют уже загруженные шрифты. Высота строки имени подстраивается под метрики шрифта, чтобы японские символы и эмодзи не скрывались целиком.
 
@@ -262,7 +268,7 @@ npm run check         # TypeScript, native Rust и wasm32
 npm test              # JS- и Rust-тесты
 ```
 
-Отдельные production-сборки: `npm run build:app`, `npm run build:admin`, `npm run build:server`. Тесты сервера, Slint и админки можно запускать отдельно: `npm run test:server`, `npm run test:app` и `node --test scripts/tests/*.test.cjs` (входят в `npm test`). TypeScript админки проверяется через `npm run check`. Для Slint также доступны `trunk serve` и `trunk build --release` из `apps/app/`. Единый адрес для игры, админки и страниц входа/выхода — `http://localhost:1234/`. Прокси направляет игру в Trunk на порту 1420, админку и страницы авторизации в Parcel на порту 1235, API и WebSocket — на `127.0.0.1:8080`. Для переходов после авторизации установите в локальном `apps/server/config.json` значения `server.host` и `server.origin` в `http://localhost:1234`. При локальном запуске по HTTP установите `server.secure: false`: иначе cookie сессии получает флаг `Secure`, который Safari может отклонить на HTTP, и WebSocket будет постоянно переподключаться. Для HTTPS в production используйте `server.secure: true`. Для тестового локального входа включите `localAuth: true`; учётные записи для разработки указаны в `apps/server/api/auth/local.ts`.
+Отдельные production-сборки: `npm run build:app`, `npm run build:admin`, `npm run build:server`. Тесты сервера, Slint и админки можно запускать отдельно: `npm run test:server`, `npm run test:app` и `node --test scripts/tests/*.test.cjs` (входят в `npm test`). TypeScript админки проверяется через `npm run check`. Для Slint также доступны `trunk serve` и `trunk build --release` из `apps/app/`. Единый адрес для игры, админки и страниц входа/выхода — `http://localhost:1234/`. Прокси направляет игру в Trunk на порту 1420, админку и страницы авторизации в Parcel на порту 1235, API и WebSocket — на `127.0.0.1:8080`. Для переходов после авторизации установите в локальном `apps/server/config.json` значения `server.host` и `server.origin` в `http://localhost:1234`. Для открытия Slint напрямую добавьте в `server.originAlias` точный origin из адресной строки, например `http://localhost:1420`, `http://127.0.0.1:1420` или `http://[::1]:1420`. Для браузера это разные origin; разрешение `localhost` не разрешает `127.0.0.1`. То же правило применяется к порту 1234 при открытии игры через общий dev-прокси. При локальном запуске по HTTP установите `server.secure: false`: иначе cookie сессии получает флаг `Secure`, который Safari может отклонить на HTTP, и WebSocket будет постоянно переподключаться. Для HTTPS в production используйте `server.secure: true`. При циклическом переподключении смотрите в консоли браузера `Game WebSocket closed` (код и причина), а в логе `[server]` — `WebSocket origin not allowed` или `WebSocket session rejected`. Последнее сообщение показывает наличие token без вывода его значения. Ошибка Trunk `SendAfterClosing` возникает при пересылке в уже закрытый канал и сама по себе не сообщает причину отказа. Для тестового локального входа включите `localAuth: true`; учётные записи для разработки указаны в `apps/server/api/auth/local.ts`.
 
 `npm run tools <команда>` запускает существующие утилиты; `npm run build:twitch` упаковывает Twitch extension. `npm start` собирает сервер и запускает его через pm2. Хук pre-commit выполняет `npm run check` и `npm test`.
 
