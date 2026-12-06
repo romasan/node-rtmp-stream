@@ -6,6 +6,7 @@ export struct SeasonOption {
 }
 
 export component SeasonPicker inherits Rectangle {
+    in property <string> label: "Сезон";
     in property <[SeasonOption]> seasons;
     in property <int> selected-index;
     out property <bool> has-keyboard-focus: field-focus.has-focus || root.popup-focused;
@@ -27,7 +28,7 @@ export component SeasonPicker inherits Rectangle {
     border-radius: 2px;
     forward-focus: field-focus;
     accessible-role: combobox;
-    accessible-label: "Сезон";
+    accessible-label: root.label;
     accessible-value: selection.text;
     accessible-enabled: root.available;
     accessible-expandable: true;

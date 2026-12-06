@@ -91,7 +91,7 @@ extern "C" {
     fn select_season(index: i32);
     fn replay_seek(position: f32);
     fn replay_toggle();
-    fn replay_speed(factor: f32);
+    fn replay_speed(multiplier: f32);
     fn replay_toggle_position();
     fn position_native_season_picker(left: f32, top: f32, width: f32, height: f32, visible: bool);
     fn set_field_cursor(cursor: &str);

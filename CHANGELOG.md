@@ -1,6 +1,9 @@
 # Changelog
 
 ## 06.12.2026
+- Extend timelapse speed presets with 0.01x, 0.05x and 16x, including step controls and dropdown selection.
+- Add 0.1x timelapse speed and restore click-to-toggle pixel counts and elapsed/total viewing time without a unit selector.
+- Add timelapse speed presets with minus/plus controls, an explicit pixels/remaining-time selector, and responsive keyboard-accessible controls.
 - Replace text WebSocket heartbeats with single-byte binary ping 0x06 and pong 0x07 in the game, admin and server.
 - Document distinct localhost, IPv4 and IPv6 development origins to prevent WebSocket rejection on 127.0.0.1.
 - Report rejected WebSocket sessions with close code 1008 and log browser close details to diagnose reconnect loops.

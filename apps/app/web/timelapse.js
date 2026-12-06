@@ -1,4 +1,5 @@
 const DEFAULT_SPEED = 15000;
+const SPEED_PRESETS = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16];
 const pixelsFormat = new Intl.NumberFormat('ru');
 
 function formatPixels(value) {
@@ -45,8 +46,8 @@ export function createReplay(client, mobile = false) {
     function updateDisplay() {
         const position = showTime
             ? `${formatDuration(cursor, speed)} / ${formatDuration(total, speed)}`
-            : `${formatPixels(cursor)} / ${formatPixels(total)} pix`;
-        client.replay_display(total ? cursor / total : 0, position, `${Number((speed / DEFAULT_SPEED).toFixed(2))}X`);
+            : `${formatPixels(cursor)} / ${formatPixels(total)}`;
+        client.replay_display(total ? cursor / total : 0, position, `${String(speed / DEFAULT_SPEED).replace(".", ",")}×`);
     }
 
     async function fetchArchive(path, signal) {
@@ -293,8 +294,11 @@ export function createReplay(client, mobile = false) {
             showTime = !showTime;
             updateDisplay();
         },
-        speed(factor) {
-            speed = Math.min(1_000_000, Math.max(1, Math.floor(speed * factor)));
+        speed(multiplier) {
+            // The Slint/Rust bridge passes f32 values, so 0.1 arrives rounded.
+            const preset = SPEED_PRESETS.find(rate => rate === multiplier || Math.fround(rate) === multiplier);
+            if (preset === undefined) return;
+            speed = DEFAULT_SPEED * preset;
             updateDisplay();
         },
     };

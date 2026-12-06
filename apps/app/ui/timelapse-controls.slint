@@ -3,6 +3,8 @@ import { SeasonOption, SeasonPicker } from "season-picker.slint";
 component ReplayButton inherits Rectangle {
     in property <image> icon;
     in property <string> label;
+    in property <string> text;
+    out property <bool> has-keyboard-focus: button-focus.has-focus;
     in property <bool> enabled: true;
     callback clicked();
     width: 30px;
@@ -12,24 +14,43 @@ component ReplayButton inherits Rectangle {
     opacity: enabled ? 1 : 0.5;
     accessible-role: button;
     accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    forward-focus: button-focus;
     accessible-action-default => { if root.enabled { root.clicked(); } }
+    Text {
+        x: 0; y: 0; width: root.width; height: root.height;
+        text: root.text;
+        color: black;
+        font-size: 20px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
     Image {
+        visible: root.text == "";
         x: (root.width - self.width) / 2; y: 7.5px;
         width: 15px; height: 15px;
         source: root.icon;
         image-fit: contain;
     }
+    button-focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            visible: button-focus.has-focus;
+            background: transparent; border-width: 1px; border-color: #244e9a; border-radius: 3px;
+        }
+    }
     hit := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        clicked => { button-focus.focus(); root.clicked(); }
     }
-}
-
-component Divider inherits Rectangle {
-    width: 1px;
-    height: 30px;
-    background: #8e8eab;
 }
 
 export component TimelapseControls inherits Rectangle {
@@ -49,26 +70,33 @@ export component TimelapseControls inherits Rectangle {
     callback toggle-position();
     callback season(int);
 
-    out property <bool> season-has-focus: season-picker.has-keyboard-focus;
+    out property <bool> has-keyboard-focus: season-picker.has-keyboard-focus
+        || speed-picker.has-keyboard-focus || counter-focus.has-focus
+        || play-button.has-keyboard-focus || slower-button.has-keyboard-focus || faster-button.has-keyboard-focus;
     out property <length> season-picker-left: seasons.x + season-picker.x;
     out property <length> season-picker-top: seasons.y + season-picker.y;
     out property <length> season-picker-width: season-picker.width;
     out property <length> season-picker-height: season-picker.height;
 
+    property <[SeasonOption]> speeds: [
+        { label: "0,01×", group: 0 }, { label: "0,05×", group: 0 },
+        { label: "0,1×", group: 0 },
+        { label: "0,25×", group: 0 }, { label: "0,5×", group: 0 },
+        { label: "1×", group: 0 }, { label: "2×", group: 0 },
+        { label: "4×", group: 0 }, { label: "8×", group: 0 }, { label: "16×", group: 0 },
+    ];
+    property <[float]> rates: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16];
+    property <int> speed-index: root.speed-label == "0,01×" ? 0 : root.speed-label == "0,05×" ? 1
+        : root.speed-label == "0,1×" ? 2 : root.speed-label == "0,25×" ? 3
+        : root.speed-label == "0,5×" ? 4 : root.speed-label == "2×" ? 6
+        : root.speed-label == "4×" ? 7 : root.speed-label == "8×" ? 8
+        : root.speed-label == "16×" ? 9 : 5;
     property <length> content-width: root.width - 26px;
-    property <length> narrow-gap: root.width < 490px ? 5px : 10px;
-    property <length> season-inline-width: season-caption.preferred-width + 4px + season-picker.preferred-width;
-    property <length> playback-text-width: speed-text.preferred-width + 2px;
-    property <length> counter-min-width: Math.min(counter-measure.preferred-width, 70px);
-    property <bool> season-label-above: 90px + root.playback-text-width + 6 * root.narrow-gap
-        + counter-measure.preferred-width + root.season-inline-width + 10px > root.content-width;
-    property <bool> stacked: root.season-label-above && 60px + root.playback-text-width + 60px
-        + root.counter-min-width + season-picker.preferred-width + 10px > root.content-width;
-    property <bool> compact-row: root.season-label-above && !root.stacked;
-    property <length> button-width: root.compact-row
-        ? Math.max(20px, Math.min(30px, (playback.width - root.playback-text-width - 60px - root.counter-min-width) / 3))
-        : 30px;
-    height: root.stacked ? 100px : 80px;
+    property <length> counter-width: Math.max(180px, counter-measure.preferred-width);
+    property <length> season-width: Math.min(root.content-width - 186px, Math.min(season-picker.preferred-width, root.width < 600px ? 110px : 220px));
+    property <bool> narrow: 30px + 20px + 136px + 20px + root.counter-width
+        + 20px + root.season-width > root.content-width;
+    height: root.narrow ? 130px : 94px;
     background: #aaa8d9;
     border-color: #2d2d3a;
     border-width: 3px;
@@ -110,64 +138,87 @@ export component TimelapseControls inherits Rectangle {
         }
     }
 
-    playback := HorizontalLayout {
-        x: 13px; y: 37px;
-        width: root.content-width - (root.stacked ? 0px : seasons.width + 10px); height: 30px;
-        spacing: root.compact-row ? 10px : root.narrow-gap;
-        ReplayButton {
-            width: root.button-width;
-            icon: root.retryable ? @image-url("../../../assets/reload.svg")
-                : root.playing ? @image-url("../../../assets/pause.svg") : @image-url("../../../assets/play.svg");
-            label: root.retryable ? "Повторить загрузку" : root.playing ? "Пауза" : "Воспроизвести";
-            enabled: root.loaded || root.retryable;
-            clicked => { root.play(); }
+    play-button := ReplayButton {
+        x: 13px; y: 50px;
+        icon: root.retryable ? @image-url("../../../assets/reload.svg")
+            : root.playing ? @image-url("../../../assets/pause.svg") : @image-url("../../../assets/play.svg");
+        label: root.retryable ? "Повторить загрузку" : root.playing ? "Пауза" : "Воспроизвести";
+        enabled: root.loaded || root.retryable;
+        clicked => { root.play(); }
+    }
+
+    speed-controls := Rectangle {
+        x: 53px; y: 35px; width: 136px; height: 45px;
+        Text { x: 0; y: 0; width: parent.width; height: 13px; text: "Скорость"; color: black; font-size: 12px; }
+        slower-button := ReplayButton {
+            x: 0; y: 15px; text: "−"; label: "Медленнее";
+            enabled: root.speed-index > 0;
+            clicked => { root.speed(root.rates[root.speed-index - 1]); }
         }
-        Divider {}
-        ReplayButton { width: root.button-width; icon: @image-url("../../../assets/slower.svg"); label: "Медленнее"; clicked => { root.speed(1 / 1.1); } }
-        ReplayButton { width: root.button-width; icon: @image-url("../../../assets/faster.svg"); label: "Быстрее"; clicked => { root.speed(1.1); } }
-        speed-text := Text {
-            text: root.speed-label; color: black; vertical-alignment: center;
+        speed-picker := SeasonPicker {
+            x: 34px; y: 15px; width: 68px; height: 30px;
+            label: "Скорость воспроизведения";
+            seasons: root.speeds;
+            selected-index: root.speed-index;
+            selected(index) => { root.speed(root.rates[index]); }
+        }
+        faster-button := ReplayButton {
+            x: 106px; y: 15px; text: "+"; label: "Быстрее";
+            enabled: root.speed-index < root.rates.length - 1;
+            clicked => { root.speed(root.rates[root.speed-index + 1]); }
+        }
+    }
+
+    counter := Rectangle {
+        x: root.narrow ? 13px : 209px;
+        y: root.narrow ? 89px : 50px;
+        width: root.narrow ? root.content-width : seasons.x - self.x - 20px;
+        height: 30px;
+        accessible-role: button;
+        accessible-label: "Переключить пиксели / время просмотра";
+        accessible-value: root.position-label;
+        accessible-action-default => { root.toggle-position(); }
+        forward-focus: counter-focus;
+        Text {
+            x: 0; y: 0; width: parent.width; height: parent.height;
+            text: root.status == "" ? root.position-label : root.status;
+            color: black;
+            vertical-alignment: center;
+            overflow: elide;
             font-family: "Custom Font ttf 12h 1.0";
             font-size: 16px;
         }
-        Divider {}
-        Rectangle {
-            preferred-width: counter-measure.preferred-width;
-            horizontal-stretch: 1;
-            position-text := Text {
-                x: 0; y: -2px; width: parent.width; height: parent.height + 4px;
-                text: counter-measure.text;
-                color: black; vertical-alignment: center; overflow: elide;
-                wrap: root.compact-row ? word-wrap : no-wrap;
-                font-family: "Custom Font ttf 12h 1.0";
-                font-size: 16px;
+        counter-focus := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Return || event.text == Key.Space {
+                    root.toggle-position();
+                    return accept;
+                }
+                return reject;
             }
-            TouchArea { mouse-cursor: pointer; clicked => { root.toggle-position(); } }
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { counter-focus.focus(); root.toggle-position(); }
         }
     }
 
     counter-measure := Text {
         visible: false;
-        text: root.status == "" ? root.position-label : root.status;
+        // Reserve nine digits per value so the layout stays stable during playback.
+        text: "000 000 000 / 000 000 000";
         font-family: "Custom Font ttf 12h 1.0";
         font-size: 16px;
     }
 
     seasons := Rectangle {
         x: root.width - self.width - 13px;
-        y: root.stacked ? 68px : root.compact-row ? 34.5px : 37px;
-        width: Math.min(root.compact-row ? season-picker.preferred-width : root.season-inline-width, root.content-width);
-        height: root.compact-row ? 35px : 30px;
-        season-caption := Text {
-            x: 0; y: 0; height: root.compact-row ? 16px : parent.height;
-            text: "Сезон:"; color: black; vertical-alignment: center;
-            font-family: "Custom Font ttf 12h 1.0";
-            font-size: 16px;
-        }
+        y: 35px;
+        width: root.season-width;
+        height: 45px;
+        Text { x: 0; y: 0; width: parent.width; height: 13px; text: "Сезон"; color: black; font-size: 12px; }
         season-picker := SeasonPicker {
-            x: root.compact-row ? 0px : season-caption.preferred-width + 4px;
-            y: root.compact-row ? 16px : (parent.height - self.height) / 2;
-            width: parent.width - self.x;
+            x: 0; y: 15px; width: parent.width; height: 30px;
             seasons: root.seasons;
             selected-index: root.season-index;
             selected(index) => { root.season(index); }

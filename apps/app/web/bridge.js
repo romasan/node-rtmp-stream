@@ -65,7 +65,7 @@ export function open_chat_link(url) {
 export function select_season(index) { void replay?.select(index); }
 export function replay_seek(position) { void replay?.seek(position); }
 export function replay_toggle() { replay?.toggle(); }
-export function replay_speed(factor) { replay?.speed(factor); }
+export function replay_speed(multiplier) { replay?.speed(multiplier); }
 export function replay_toggle_position() { replay?.togglePosition(); }
 export function position_native_season_picker(left, top, width, height, visible) {
     replay?.positionSeasonPicker(left, top, width, height, visible);

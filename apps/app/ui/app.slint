@@ -922,7 +922,7 @@ export component App inherits Window {
     }
 
     replay-key() => {
-        if root.replay && root.panel == 0 && !root.chat-open && !root.stats-open && !root.about-open && !replay-controls.season-has-focus {
+        if root.replay && root.panel == 0 && !root.chat-open && !root.stats-open && !root.about-open && !replay-controls.has-keyboard-focus {
             root.play();
             return true;
         }
@@ -973,7 +973,7 @@ export component App inherits Window {
         status: root.replay-status;
         seek(value) => { root.seek(value); }
         play => { root.play(); }
-        speed(factor) => { root.speed(factor); }
+        speed(multiplier) => { root.speed(multiplier); }
         toggle-position => { root.toggle-replay-position(); }
         season(index) => { root.season(index); }
     }

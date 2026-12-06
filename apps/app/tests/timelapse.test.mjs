@@ -7,12 +7,13 @@ import { gzipSync } from 'node:zlib';
 const source = await readFile(new URL('../web/timelapse.js', import.meta.url));
 const { createReplay } = await import(`data:text/javascript;base64,${source.toString('base64')}`);
 
-function fixture(t) {
+function fixture(t, total = 1500) {
     const partSize = 500;
     const requests = [];
     const updates = [];
     const snapshots = [];
     const states = [];
+    const displays = [];
     const frames = new Map();
     let frameId = 0;
     let part;
@@ -45,7 +46,7 @@ function fixture(t) {
                 { key: 'latest', label: 'Latest' },
             ] });
         }
-        if (path.endsWith('/index.json')) return Response.json({ total: 1499 });
+        if (path.endsWith('/index.json')) return Response.json({ total: total - 1 });
         if (path.endsWith('.png')) return new Response(Uint8Array.of(1));
         const nextPart = path === '/timelapse/latest/1.bin';
         if (nextPart && holdPrefetch) {
@@ -59,7 +60,7 @@ function fixture(t) {
     const player = createReplay({
         set_seasons() {},
         replay_selected() {},
-        replay_display() {},
+        replay_display(progress, position, speed) { displays.push({ progress, position, speed }); },
         playing() {},
         replay_state(loaded, status, retryable) { states.push({ loaded, status, retryable }); },
         load_archive() { return true; },
@@ -97,7 +98,7 @@ function fixture(t) {
     }
 
     return {
-        player, requests, updates, snapshots, states, frames, tick,
+        player, requests, updates, snapshots, states, displays, frames, tick,
         corrupt() { corruptPrefetch = true; },
         repair() { corruptPrefetch = false; },
         hold() { holdPrefetch = true; },
@@ -164,4 +165,45 @@ test('retry after a corrupt prefetch reloads the records and preserves the last 
         'default', 'reload',
     ]);
     assert(!requests.some(item => item.path.endsWith('/1.png')));
+});
+
+
+test('speed presets select an absolute rate and reject unsupported values', async t => {
+    const { player, displays, updates, tick } = fixture(t);
+    await player.open();
+    assert.equal(displays.at(-1).speed, '1×');
+    player.speed(Math.fround(0.1)); // Rust's f32 crosses the WASM bridge.
+    assert.equal(displays.at(-1).speed, '0,1×');
+    player.speed(0.1);
+    assert.equal(displays.at(-1).speed, '0,1×');
+    player.toggle();
+    await tick(0);
+    await tick(100);
+    assert.deepEqual(updates.at(-1), [0, 150]);
+    for (const rate of [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16]) {
+        player.speed(Math.fround(rate));
+        assert.equal(displays.at(-1).speed, `${String(rate).replace('.', ',')}×`);
+        player.speed(rate);
+        assert.equal(displays.at(-1).speed, `${String(rate).replace('.', ',')}×`);
+    }
+    for (const invalid of [0, -1, 1.1, 32, NaN, Infinity]) player.speed(invalid);
+    assert.equal(displays.at(-1).speed, '16×');
+});
+
+test('click toggles between pixel counts and elapsed / total viewing time', async t => {
+    const { player, displays } = fixture(t, 150000);
+    await player.open();
+    assert.equal(displays.at(-1).position, '0 / 150 000');
+    player.togglePosition();
+    assert.equal(displays.at(-1).position, '00:00 / 00:10');
+    player.speed(0.1);
+    assert.equal(displays.at(-1).position, '00:00 / 01:40');
+    await player.seek(0.5);
+    assert.equal(displays.at(-1).position, '00:50 / 01:40');
+    player.speed(2);
+    assert.equal(displays.at(-1).position, '00:02 / 00:05');
+    await player.seek(1);
+    assert.equal(displays.at(-1).position, '00:05 / 00:05');
+    player.togglePosition();
+    assert.equal(displays.at(-1).position, '150 000 / 150 000');
 });
