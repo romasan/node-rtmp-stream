@@ -1,6 +1,7 @@
 # Changelog
 
 ## 12.12.2026
+- Align canvas rendering and touch coordinates at emulated mobile pixel ratios in Chromium.
 - Reduce window title fonts from 28px to 21px, including the HTML FAQ fallback.
 - Match chat send states to the supplied artwork, including the original arrow, wider bevel and input hover background.
 - Integrate the chat send button into the input border with light hover, dark pressed state, a white active arrow and keyboard support.

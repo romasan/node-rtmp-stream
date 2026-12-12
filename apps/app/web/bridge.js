@@ -606,6 +606,31 @@ function gestures() {
     }, { capture: true, passive: false });
 }
 
+function alignCanvasResizeMeasurements() {
+    const prototype = globalThis.ResizeObserverEntry?.prototype;
+    if (!prototype) return;
+    const box = Object.getOwnPropertyDescriptor(prototype, 'devicePixelContentBoxSize');
+    if (!box?.configurable || !box.get) return;
+
+    // Chromium device emulation can report the host's physical pixels here while
+    // Winit scales pointer coordinates by the emulated devicePixelRatio.
+    Object.defineProperty(prototype, 'devicePixelContentBoxSize', {
+        ...box,
+        get() {
+            const measured = box.get.call(this);
+            if (this.target !== canvas || !measured[0] || !this.contentBoxSize[0]) return measured;
+
+            const logical = this.contentBoxSize[0];
+            const inlineSize = Math.round(logical.inlineSize * window.devicePixelRatio);
+            const blockSize = Math.round(logical.blockSize * window.devicePixelRatio);
+            // Preserve native pixel snapping when the difference is only rounding.
+            if (Math.abs(measured[0].inlineSize - inlineSize) <= 1
+                && Math.abs(measured[0].blockSize - blockSize) <= 1) return measured;
+            return [{ inlineSize, blockSize }];
+        },
+    });
+}
+
 export async function boot(init, Client, paletteResponse, telegramStartup) {
     try {
         // FemtoVG needs WebGL 2; check before Winit takes ownership of the canvas.
@@ -622,6 +647,7 @@ export async function boot(init, Client, paletteResponse, telegramStartup) {
         const [config, , replayControls] = await Promise.all([configRequest, init(), replayModule]);
         palette = config.colorSchemes;
         const isTelegram = telegramStartup.enabled;
+        alignCanvasResizeMeasurements();
         client = new Client(isTelegram, isReplay, local);
         const mobile = isTelegram
             || window.matchMedia('(pointer: coarse)').matches;
