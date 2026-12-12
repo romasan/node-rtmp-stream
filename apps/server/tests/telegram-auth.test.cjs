@@ -27,7 +27,7 @@ function fixture(body = '') {
     '../../utils': {
       authorizeUser: (token, data) => authorized.push({ token, data }),
       Log: () => {},
-      getToken: req => req.token,
+      ensureSession: req => req.token,
     },
   });
   return { telegram, authorized };

@@ -3,8 +3,8 @@ import url from 'url';
 import { IncomingMessage, ServerResponse } from 'http';
 import {
 	authorizeUser,
+	ensureSession,
 	Log,
-	getToken,
 } from '../../utils';
 import { getPostPayload } from '../../helpers';
 
@@ -63,9 +63,7 @@ const telegram = async (req: IncomingMessage, res: ServerResponse) => {
 		const success = checkTelegramAuth(params, true);
 
 		if (success) {
-			const token = getToken(req);
-
-			authorizeUser(token, {
+			authorizeUser(ensureSession(req, res), {
 				...user,
 				_authType: 'telegram',
 			});
@@ -85,9 +83,7 @@ const telegram = async (req: IncomingMessage, res: ServerResponse) => {
 		const success = checkTelegramAuth(query);
 
 		if (success) {
-			const token = getToken(req);
-
-			authorizeUser(token, {
+			authorizeUser(ensureSession(req, res), {
 				...query,
 				_authType: 'telegram',
 			});

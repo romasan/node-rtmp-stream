@@ -42,6 +42,32 @@ test('state cookie is HttpOnly, Lax and accepted only when it matches', () => {
   assert.equal(oauth.checkOAuthState('steam', request, undefined), false);
 });
 
+test('loopback login moves to the configured callback hostname before setting state', () => {
+  for (const provider of ['twitch', 'discord', 'steam']) {
+    for (const [host, redirectUri, expected] of [
+      ['127.0.0.1:1420', `http://localhost:8080/auth/${provider}/callback`, `http://localhost:8080/auth/${provider}`],
+      ['localhost:1234', `http://127.0.0.1:8080/auth/${provider}/callback`, `http://127.0.0.1:8080/auth/${provider}`],
+      ['[::1]:1420', `http://localhost:8080/auth/${provider}/callback`, `http://localhost:8080/auth/${provider}`],
+      ['localhost:1420', `http://localhost:8080/auth/${provider}/callback`, undefined],
+      ['127.0.0.1:1420', `https://api.pixelbattles.ru/auth/${provider}/callback`, undefined],
+      ['foreign.test', `http://localhost:8080/auth/${provider}/callback`, undefined],
+    ]) {
+      const headers = {};
+      let status;
+      let ended = false;
+      const handled = oauth.redirectOAuthToCallbackHost(provider, { headers: { host } }, {
+        writeHead(value, values) { status = value; Object.assign(headers, values); },
+        end() { ended = true; },
+      }, redirectUri);
+      assert.equal(handled, Boolean(expected), `${provider} ${host}`);
+      assert.equal(headers.Location, expected);
+      assert.equal(status, expected ? 302 : undefined);
+      assert.equal(ended, Boolean(expected));
+      assert.equal(headers['Set-Cookie'], undefined, 'state must be issued only on the callback hostname');
+    }
+  }
+});
+
 function steamFixture({ isValid = true, players = true } = {}) {
   let response;
   const fetches = [];
@@ -61,7 +87,7 @@ function steamFixture({ isValid = true, players = true } = {}) {
     '../../utils': {
       authorizeUser: (token, data) => authorized.push({ token, data }),
       Log: () => {},
-      getToken: req => req.token,
+      ensureSession: req => req.token,
     },
     '../../helpers': oauth,
   });

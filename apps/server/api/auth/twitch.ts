@@ -3,12 +3,13 @@ import url from 'url';
 import { IncomingMessage, ServerResponse } from 'http';
 import {
 	authorizeUser,
+	ensureSession,
 	Log,
-	getToken,
 } from '../../utils';
 import {
 	checkOAuthState,
 	createOAuthState,
+	redirectOAuthToCallbackHost,
 } from '../../helpers';
 
 const {
@@ -83,12 +84,15 @@ const twitch = async (req: IncomingMessage, res: ServerResponse) => {
 	} else if (req.url?.startsWith('/auth/twitch')) {
 		if (req.url.startsWith('/auth/twitch/callback')) {
 			try {
-				const token = getToken(req);
 				const query: any = url.parse(req.url, true).query;
 				const urlEncoded = new URLSearchParams();
 
 				if (!checkOAuthState('twitch', req, query.state)) {
 					throw new Error('Twitch auth state mismatch');
+				}
+
+				if (typeof query.code !== 'string' || !query.code) {
+					throw new Error('Twitch authorization code missing');
 				}
 
 				urlEncoded.append('client_id', clientId);
@@ -97,10 +101,16 @@ const twitch = async (req: IncomingMessage, res: ServerResponse) => {
 				urlEncoded.append('grant_type', 'authorization_code');
 				urlEncoded.append('redirect_uri', redirectUri);
 
-				const respToken = await fetch(`https://id.twitch.tv/oauth2/token?${urlEncoded}`, {
+				const respToken = await fetch('https://id.twitch.tv/oauth2/token', {
 					method: 'POST',
+					body: urlEncoded,
 				});
 				const jsonToken = await respToken.json();
+
+				if (!respToken.ok || typeof jsonToken?.access_token !== 'string' || !jsonToken.access_token) {
+					throw new Error(`Twitch token exchange failed (HTTP ${respToken.status})`);
+				}
+
 				const respUserInfo = await fetch('https://api.twitch.tv/helix/users', {
 					headers: {
 						'Client-ID': clientId,
@@ -109,11 +119,11 @@ const twitch = async (req: IncomingMessage, res: ServerResponse) => {
 				});
 				const jsonUserInfo = await respUserInfo.json();
 
-				if (jsonUserInfo.error) {
-					throw new Error(jsonUserInfo.error);
+				if (!respUserInfo.ok || !jsonUserInfo?.data?.[0]?.id || !jsonUserInfo.data[0].display_name) {
+					throw new Error(`Twitch profile request failed (HTTP ${respUserInfo.status})`);
 				}
 
-				authorizeUser(token, {
+				authorizeUser(ensureSession(req, res), {
 					...jsonUserInfo,
 					_authType: 'twitch',
 				});
@@ -128,6 +138,10 @@ const twitch = async (req: IncomingMessage, res: ServerResponse) => {
 			}
 
 		} else {
+			if (redirectOAuthToCallbackHost('twitch', req, res, redirectUri)) {
+				return true;
+			}
+
 			const urlEncoded = new URLSearchParams();
 			const state = createOAuthState('twitch', res);
 

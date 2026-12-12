@@ -4,12 +4,13 @@ import url from 'url';
 import { IncomingMessage, ServerResponse } from 'http';
 import {
 	authorizeUser,
+	ensureSession,
 	Log,
-	getToken,
 } from '../../utils';
 import {
 	checkOAuthState,
 	createOAuthState,
+	redirectOAuthToCallbackHost,
 } from '../../helpers';
 
 const {
@@ -37,7 +38,6 @@ const discord = async (req: IncomingMessage, res: ServerResponse) => {
 	if (req.url?.startsWith('/auth/discord')) {
 		if (req.url.startsWith('/auth/discord/callback')) {
 			try {
-				const token = getToken(req);
 				const query: any = url.parse(req.url, true).query;
 				const urlEncoded = new URLSearchParams();
 
@@ -81,7 +81,7 @@ const discord = async (req: IncomingMessage, res: ServerResponse) => {
 					throw new Error('Error: failed load user info');
 				}
 
-				authorizeUser(token, {
+				authorizeUser(ensureSession(req, res), {
 					...jsonUserInfo,
 					_authType: 'discord',
 				});
@@ -96,6 +96,10 @@ const discord = async (req: IncomingMessage, res: ServerResponse) => {
 			}
 
 		} else {
+			if (redirectOAuthToCallbackHost('discord', req, res, redirectUri)) {
+				return true;
+			}
+
 			const urlEncoded = new URLSearchParams();
 			const state = createOAuthState('discord', res);
 

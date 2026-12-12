@@ -1,6 +1,11 @@
 # Changelog
 
 ## 13.12.2026
+- Pass API redirects through Trunk to the browser and start loopback OAuth on the callback hostname so state cookies survive 127.0.0.1/localhost changes.
+- Fix VK SDK login using an access token posted to the current API and exchange Twitch authorization codes in the POST body with response validation.
+- Show the local login form without waiting for `/start` and route login from the Telegram subdomain to the shared API host.
+- Add login regression coverage for missing, stale and malformed session cookies, existing game sessions and invalid credentials.
+- Issue a server session during OAuth login when the browser has none, and fix the logout page submitting before `<body>` exists.
 - Require a live server session before `authorizeUser` binds a token, cap tokens per account and prune abandoned ones from `auth.json`.
 - Key the chat cooldown by account instead of token so extra tabs and reconnects cannot bypass it.
 - Make logout POST-only and update the admin logout page, closing the GET logout CSRF.

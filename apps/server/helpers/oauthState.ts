@@ -9,6 +9,32 @@ const { server: { secure } } = require('../config.json');
 
 const cookieName = (provider: string) => `oauth_state_${provider}`;
 
+/** Issue state on the callback's loopback hostname so the browser returns its cookie. */
+export const redirectOAuthToCallbackHost = (
+	provider: string,
+	req: IncomingMessage,
+	res: ServerResponse,
+	redirectUri: string,
+) => {
+	const callback = new URL(redirectUri);
+	const loopback = ['localhost', '127.0.0.1', '[::1]'];
+
+	if (!loopback.includes(callback.hostname) || !req.headers.host) {
+		return false;
+	}
+
+	const requestHost = new URL(`http://${req.headers.host}`).hostname;
+
+	if (!loopback.includes(requestHost) || requestHost === callback.hostname) {
+		return false;
+	}
+
+	res.writeHead(302, { Location: new URL(`/auth/${provider}`, callback.origin).href });
+	res.end();
+
+	return true;
+};
+
 export const createOAuthState = (provider: string, res: ServerResponse) => {
 	const state = crypto.randomBytes(16).toString('hex');
 	const flags = [

@@ -21,6 +21,7 @@ port = 1420
 [[proxy]]
 backend = "http://127.0.0.1:8080/"
 rewrite = "/__api/"
+no_redirect = true
 request_headers = { "x-forwarded-for" = "127.0.0.1" }
 
 [[proxy]]

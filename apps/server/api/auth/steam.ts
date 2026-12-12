@@ -3,12 +3,13 @@ import url from 'url';
 import { IncomingMessage, ServerResponse } from 'http';
 import {
 	authorizeUser,
+	ensureSession,
 	Log,
-	getToken,
 } from '../../utils';
 import {
 	checkOAuthState,
 	createOAuthState,
+	redirectOAuthToCallbackHost,
 } from '../../helpers';
 
 const {
@@ -107,7 +108,6 @@ const steam = async (req: IncomingMessage, res: ServerResponse) => {
 	if (req.url?.startsWith('/auth/steam')) {
 		if (req.url.startsWith('/auth/steam/callback')) {
 			try {
-				const token = getToken(req);
 				const query = getQuery(req.url);
 
 				if (!checkOAuthState(STATE_PROVIDER, req, query.state)) {
@@ -132,7 +132,7 @@ const steam = async (req: IncomingMessage, res: ServerResponse) => {
 					throw new Error('Error: failed GetPlayerSummaries');
 				}
 
-				authorizeUser(token, {
+				authorizeUser(ensureSession(req, res), {
 					...jsonUserInfo,
 					_authType: 'steam',
 				});
@@ -147,6 +147,10 @@ const steam = async (req: IncomingMessage, res: ServerResponse) => {
 			}
 
 		} else {
+			if (redirectOAuthToCallbackHost(STATE_PROVIDER, req, res, redirectUri)) {
+				return true;
+			}
+
 			const urlEncoded = new URLSearchParams();
 			const state = createOAuthState(STATE_PROVIDER, res);
 			const returnTo = new URL(redirectUri);

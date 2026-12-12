@@ -2,8 +2,8 @@ import { IncomingMessage, ServerResponse } from 'http';
 import { getPostPayload } from '../../helpers';
 import {
 	authorizeUser,
+	ensureSession,
 	Log,
-	getToken,
 } from '../../utils';
 
 const {
@@ -26,7 +26,6 @@ const local = async (req: IncomingMessage, res: ServerResponse) => {
 	const loginPage = new URL('/login/?local', host).href;
 
 	if (req.method === 'POST') {
-		const token = getToken(req);
 		const body = (await getPostPayload(req)) as string;
 		const params = new URLSearchParams(body);
 		const login = params.get('login') || '';
@@ -51,7 +50,7 @@ const local = async (req: IncomingMessage, res: ServerResponse) => {
 		}
 
 		if (user) {
-			authorizeUser(token, user);
+			authorizeUser(ensureSession(req, res), user);
 
 			res.writeHead(302, { Location: host });
 			res.end();

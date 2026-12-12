@@ -6,13 +6,16 @@ import { repoRoot } from '../repoRoot';
 import fs from 'fs';
 import readline from 'readline';
 import path from 'path';
-import { IncomingMessage } from 'http';
-import { addSessionForIP, parseCookies } from '../helpers';
+import { IncomingMessage, ServerResponse } from 'http';
+import { v4 as uuid } from 'uuid';
+import { addSessionForIP, parseCookies, getIPAddress } from '../helpers';
 
 import {
 	validateToken,
 	getPathByToken,
 } from '../helpers';
+
+const { server: { secure } } = require('../config.json');
 
 let sessions: Record<string, number> = {};
 let failed: Record<string, boolean | number> = {};
@@ -115,6 +118,30 @@ export const addSession = (token: string, ip: string) => {
 	if (Object.keys(sessions).length > (maxLength + gap)) {
 		sessions = trim(sessions);
 	}
+};
+
+/**
+ * Returns a token backed by a real session, issuing one when the browser has
+ * none (for example, it goes straight to the login page without loading the game).
+ */
+export const ensureSession = (req: IncomingMessage, res: ServerResponse) => {
+	const existing = getToken(req);
+
+	if (existing && validateToken(existing) && checkSession(existing)) {
+		return existing;
+	}
+
+	const token = uuid();
+
+	if (secure) {
+		res.setHeader('Set-Cookie', `token=${token}; Max-Age=31536000; Path=/; HttpOnly; Secure`);
+	} else {
+		res.setHeader('Set-Cookie', `token=${token}; Max-Age=31536000; Path=/; HttpOnly`);
+	}
+
+	addSession(token, getIPAddress(req) || '');
+
+	return token;
 };
 
 export const getSessionUserName = (token: string) => {
