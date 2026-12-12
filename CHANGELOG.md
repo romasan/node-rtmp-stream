@@ -1,6 +1,8 @@
 # Changelog
 
 ## 12.12.2026
+- Count unique authorized accounts per IP instead of sessions, handle live auth changes, and verify shared cooldowns across tabs and sessions.
+- Enforce per-IP session limits on WebSocket admission, retain open sessions until their last tab closes, and normalize trusted proxy IPs.
 - Add 50% white fills to login and logout icons to match the toolbar and keep them visible on dark backgrounds.
 - Align canvas rendering and touch coordinates at emulated mobile pixel ratios in Chromium.
 - Reduce window title fonts from 28px to 21px, including the HTML FAQ fallback.

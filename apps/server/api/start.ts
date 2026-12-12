@@ -24,7 +24,7 @@ export const start = (req: IncomingMessage, res: ServerResponse) => {
 		res.writeHead(200, { 'Content-Type': 'text/plain' });
 		res.end('fail');
 
-		Log(`Error: failed start session (too many requests from one ip - ${IPRateLimit})`, token);
+		Log(`Error: failed start session (IP account limit exceeded - ${IPRateLimit})`, token);
 
 		return;
 	}

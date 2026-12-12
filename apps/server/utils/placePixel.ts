@@ -21,7 +21,7 @@ export const placePixel = (req: IncomingMessage, token: string, payload: any): P
 
 	const rateLimit = checkIPRateLimit(req);
 	if (rateLimit) {
-		Log(`Error: failed on add pixel (too many requests from one ip - ${rateLimit})`);
+		Log(`Error: failed on add pixel (IP account limit exceeded - ${rateLimit})`);
 		return 'fail';
 	}
 	uptateActiveTime(token);

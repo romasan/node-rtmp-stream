@@ -13,6 +13,7 @@ import {
 	checkUserAuthByToken,
 	getUserData,
 	getAccoutntTokens,
+	getAuthID,
 } from './auth';
 import { getExpand } from './expands';
 import { getValue } from './values';
@@ -29,7 +30,6 @@ const {
 		secure,
 		activityDuration,
 		maxConnectionsWithOneIP,
-		maxConnectionsDuration = 60_000,
 	},
 	finishTimeStamp,
 	finishText,
@@ -184,48 +184,46 @@ export const checkHasWSConnect = (token: string) => {
 	return has;
 };
 
-const ipConnections = new Map<string, Map<string, number>>(); // ip -> token -> timestamp
-const cleanupInterval = 60_000; // 1 минута
+// Keep socket references by token, but reserve IP capacity by authorized account.
+const ipConnections = new Map<string, Map<string, number>>();
+const ipAccounts = new Map<string, Set<string>>();
 
-// Запускаем периодическую очистку устаревших записей
-setInterval(() => {
-	const now = Date.now();
-	for (const [ip, tokens] of ipConnections.entries()) {
-		for (const [token, timestamp] of tokens.entries()) {
-			if (now - timestamp > maxConnectionsDuration) {
-				tokens.delete(token);
-			}
-		}
-		// Удаляем IP если нет активных соединений
-		if (tokens.size === 0) {
-			ipConnections.delete(ip);
-		}
+const getIPAccounts = (ip: string) => {
+	const activeAccounts = new Set<string>();
+	// Resolve authorization live: login, logout and account switching can happen
+	// while a socket stays open.
+	for (const token of ipConnections.get(ip)?.keys() || []) {
+		const account = getAuthID(token);
+		if (account) activeAccounts.add(account);
 	}
-}, cleanupInterval);
+
+	const admitted = ipAccounts.get(ip) || new Set<string>();
+	for (const account of admitted) {
+		if (!activeAccounts.has(account)) admitted.delete(account);
+	}
+	// Retain admitted accounts so a guest logging in cannot displace a player.
+	for (const account of activeAccounts) {
+		if (admitted.size >= maxConnectionsWithOneIP) break;
+		admitted.add(account);
+	}
+	if (admitted.size) {
+		ipAccounts.set(ip, admitted);
+	} else {
+		ipAccounts.delete(ip);
+	}
+	return admitted;
+};
 
 export const checkIPRateLimit = (req: IncomingMessage) => {
+	const account = getAuthID(getToken(req));
+	// Guests must be able to create a session and log into an existing account.
+	// Pixel placement separately requires authorization.
+	if (!account) return false;
 	const ip = getIPAddress(req) || '';
-	
-	// Получаем данные для IP или создаем новые
-	let ipTokens = ipConnections.get(ip);
-	if (!ipTokens) {
-		ipTokens = new Map<string, number>();
-		ipConnections.set(ip, ipTokens);
-	}
-
-	// Подсчитываем количество активных соединений для этого IP
-	let count = 0;
-	const now = Date.now();
-	for (const [token, timestamp] of ipTokens.entries()) {
-		if (now - timestamp <= maxConnectionsDuration) {
-			count++;
-		} else {
-			// Удаляем устаревшие соединения
-			ipTokens.delete(token);
-		}
-	}
-
-	return count <= maxConnectionsWithOneIP ? false : `${ip} (${count})`;
+	const accounts = getIPAccounts(ip);
+	if (accounts.has(account)) return false;
+	const count = accounts.size;
+	return count < maxConnectionsWithOneIP ? false : `${ip} (${count})`;
 };
 
 // Функция для добавления нового соединения
@@ -235,18 +233,25 @@ export const addIPConnection = (ip: string, token: string) => {
 		ipTokens = new Map<string, number>();
 		ipConnections.set(ip, ipTokens);
 	}
-	ipTokens.set(token, Date.now());
+	ipTokens.set(token, (ipTokens.get(token) || 0) + 1);
+	getIPAccounts(ip);
 };
 
 // Функция для удаления соединения
 export const removeIPConnection = (ip: string, token: string) => {
 	const ipTokens = ipConnections.get(ip);
 	if (ipTokens) {
-		ipTokens.delete(token);
+		const count = ipTokens.get(token) || 0;
+		if (count > 1) {
+			ipTokens.set(token, count - 1);
+		} else {
+			ipTokens.delete(token);
+		}
 		// Удаляем IP если нет активных соединений
 		if (ipTokens.size === 0) {
 			ipConnections.delete(ip);
 		}
+		getIPAccounts(ip);
 	}
 };
 
@@ -292,6 +297,12 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 		}
 
 		const ip = getIPAddress(req);
+		const rateLimit = checkIPRateLimit(req);
+		if (rateLimit) {
+			Log(`Error: WebSocket IP connection limit exceeded - ${rateLimit}`);
+			ws.close(1008, 'IP connection limit exceeded');
+			return;
+		}
 		const onlineCount = getOnlineCountUniqUUID();
 		const countdown = getCountdown(token, onlineCount) * 1000;
 		const isAuthorized = checkUserAuthByToken(token);
