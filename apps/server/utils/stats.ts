@@ -10,6 +10,8 @@ import { shortArea, restoreArea } from '../helpers/shortArea';
 import { Log } from './log';
 import { IStats, IPixel } from '../types';
 import { getExpand } from './expands';
+import { recordAntiBotPixel } from './antibot';
+import { parsePixelLine } from './antibotAnalysis';
 
 let stats: IStats = {} as IStats;
 const namesCache: Record<string, number> = {};
@@ -22,6 +24,7 @@ const HOUR = MIN * 60;
 let inited = false;
 
 export const updateStats = ({ time = 0, area = '', x, y, color, uuid, ip, nickname = '' }: IPixel) => {
+	recordAntiBotPixel({ time, area, x, y, color, uuid, ip, nickname }, inited);
 	const key = `${x}:${y}`;
 
 	// if (!stats.starttime) {
@@ -158,7 +161,7 @@ export const updateStats = ({ time = 0, area = '', x, y, color, uuid, ip, nickna
 };
 
 export const getPixelsInfo = (output?: fs.PathOrFileDescriptor) => {
-	return new Promise<IStats>((resolve) => {
+	return new Promise<IStats>((resolve, reject) => {
 
 		const rl = readline.createInterface({
 			input: fs.createReadStream(repoRoot + '/db/pixels.log'),
@@ -201,7 +204,9 @@ export const getPixelsInfo = (output?: fs.PathOrFileDescriptor) => {
 
 	
 		rl.on('line', (line) => {
-			const [time, area, x, y, color, uuid, ip, nickname] = line.split(';');
+			const event = parsePixelLine(line);
+			if (!event) return;
+			const { timestamp: time, service: area, x, y, color, uuid, ip, nickname } = event;
 
 			updateStats({
 				time: Number(time),
@@ -214,6 +219,7 @@ export const getPixelsInfo = (output?: fs.PathOrFileDescriptor) => {
 				nickname,
 			});
 		});
+		rl.on('error', reject);
 	
 		rl.on('close', () => {
 			// fs.writeFileSync(__dirname + '/../stats.json', JSON.stringify(stats));

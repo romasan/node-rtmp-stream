@@ -19,6 +19,7 @@ import {
 	FillSquare,
 	Maps,
 	Bans,
+	AntiBot,
 	Metrics,
 	Chat,
 	Countdown,
@@ -132,6 +133,7 @@ export const Tools: FC<Props> = ({
 										setCanvasMode={setCanvasMode}
 									/>
 									<Bans />
+									<AntiBot onHighlightPixel={onHighlightPixel} />
 									<Chat />
 									<Countdown />
 									<Expand />

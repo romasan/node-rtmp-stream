@@ -5,10 +5,12 @@ import { repoRoot } from '../repoRoot';
 
 import fs from 'fs';
 import { dirname } from 'path';
+import { getAuthID } from './auth';
 
 const DBFileName = repoRoot + '/db/bans.json';
 
 let bans: any = {
+	account: {},
 	token: {},
 	ip: {},
 	nick: {},
@@ -27,6 +29,7 @@ const getAllBans = () => {
 	if (!bans.token) {
 		bans.token = {};
 	}
+	if (!bans.account) bans.account = {};
 
 	if (!bans.ip) {
 		bans.ip = {};
@@ -57,47 +60,22 @@ export const checkBan = ({ token, nick, ip, mute }: {
 	ip?: string | string[];
 	mute?: boolean;
 }) => {
-	if (mute && bans.mute[nick || '']) {
-		return true;
-	}
-
-	if (token && bans.token[token]) {
-		if (typeof bans.token[token] === 'number' && Date.now() >= bans.token[token]) {
-			unban('token', token);
-
+	const isActive = (type: string, value?: string) => {
+		if (!value || !bans[type]?.[value]) return false;
+		const term = bans[type][value];
+		if (typeof term === 'number' && Date.now() >= term) {
+			unban(type, value);
 			return false;
 		}
-
 		return true;
-	}
-
-	if (nick && bans.nick[nick]) {
-		if (typeof bans.nick[nick] === 'number' && Date.now() >= bans.nick[nick]) {
-			unban('nick', nick);
-
-			return false;
-		}
-
-		return true;
-	}
-
-	if (ip) {
-		const IPs = Array.isArray(ip) ? ip : ip.split(', ');
-
-		return IPs.some((_ip) => bans.ip[_ip]);
-		// if (typeof bans.ip[ip] === 'number' && Date.now() >= bans.ip[ip]) {
-		// 	unban('ip', ip);
-
-		// 	return false;
-		// }
-
-		// return true;
-	}
-
-	return false;
+	};
+	return Boolean((mute && isActive('mute', nick)) ||
+		(token && (isActive('account', getAuthID(token)) || isActive('token', token))) ||
+		isActive('nick', nick) || (ip && (Array.isArray(ip) ? ip : ip.split(', ')).some(value => isActive('ip', value))));
 };
 
 export const ban = (type: string, value: string, datetime: Date | number) => {
+	if (!['account', 'token', 'ip', 'nick', 'mute'].includes(type) || typeof value !== 'string' || !value.trim()) throw new Error('Invalid ban target');
 	if (type === 'ip') {
 		const IPs = value.split(/\n|\,\ /g)
 			.filter(Boolean)
@@ -113,6 +91,7 @@ export const ban = (type: string, value: string, datetime: Date | number) => {
 };
 
 export const unban = (type: string, value: string) => {
+	if (!['account', 'token', 'ip', 'nick', 'mute'].includes(type) || typeof value !== 'string' || !value.trim()) throw new Error('Invalid ban target');
 	delete bans[type][value];
 	saveBans();
 };

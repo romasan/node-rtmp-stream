@@ -1,6 +1,9 @@
 # Changelog
 
 ## 12.12.2026
+- Keep anti-bot analysis and workers in server TypeScript; manual tools reuse the shared implementation without server dependencies on tools.
+- Add an admin anti-bot dashboard with worker-based analysis, account/IP bans and timeouts, opt-in automation, evidence and moderation history.
+- Preserve account cooldowns through OAuth, expire all ban types, and return bounded failures for banned HTTP requests.
 - Count unique authorized accounts per IP instead of sessions, handle live auth changes, and verify shared cooldowns across tabs and sessions.
 - Enforce per-IP session limits on WebSocket admission, retain open sessions until their last tab closes, and normalize trusted proxy IPs.
 - Add 50% white fills to login and logout icons to match the toolbar and keep them visible on dark backgrounds.

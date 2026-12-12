@@ -11,7 +11,7 @@ function loadApi(fetch) {
     new Function('require', 'exports', 'module', 'fetch', compiled)(() => ({ APIhost: 'http://admin.test' }), module.exports, module, fetch);
     return module.exports;
 }
-const empty = () => ({ token: {}, ip: {}, nick: {}, mute: {} });
+const empty = () => ({ account: {}, token: {}, ip: {}, nick: {}, mute: {} });
 
 test('loads all ban categories and preserves permanent and timed records', async () => {
     const bans = { ...empty(), token: { session: 1900000000000 }, ip: { '192.0.2.1': true } };
@@ -62,6 +62,6 @@ test('ignores legacy false entries that the server does not treat as active bans
         mute: { DisabledMute: false },
     }));
     assert.deepEqual(await api.loadBans(), {
-        token: {}, ip: { '192.0.2.1': true }, nick: { ActivePlayer: true }, mute: {},
+        account: {}, token: {}, ip: { '192.0.2.1': true }, nick: { ActivePlayer: true }, mute: {},
     });
 });

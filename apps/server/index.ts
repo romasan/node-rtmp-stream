@@ -7,10 +7,11 @@ import {
     initServer,
 } from './utils';
 import { webServerHandler } from './api';
+import { initAntiBot } from './utils/antibot';
 
 initStreamCanvas();
 
-initStats();
+initStats().then(initAntiBot);
 expandsInit();
 
 initServer(webServerHandler);

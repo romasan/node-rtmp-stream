@@ -1,8 +1,8 @@
 import { APIhost } from '../../helpers';
 
-export type BanType = 'token' | 'ip' | 'nick' | 'mute';
+export type BanType = 'account' | 'token' | 'ip' | 'nick' | 'mute';
 export type BanList = Record<BanType, Record<string, true | number>>;
-export const BAN_TYPES: BanType[] = ['token', 'ip', 'nick', 'mute'];
+export const BAN_TYPES: BanType[] = ['account', 'token', 'ip', 'nick', 'mute'];
 
 const request = async (command: string, options?: RequestInit) => {
 	let response: Response;
@@ -25,6 +25,7 @@ export const loadBans = async (): Promise<BanList> => {
 	} catch {
 		throw new Error('Не удалось прочитать список банов. Попробуйте обновить его.');
 	}
+	if (data && typeof data === 'object' && !Array.isArray(data) && !Object.prototype.hasOwnProperty.call(data, 'account')) data.account = {};
 	if (!data || !BAN_TYPES.every(type => {
 		const list = data[type];
 		return list && typeof list === 'object' && !Array.isArray(list) &&

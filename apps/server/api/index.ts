@@ -5,7 +5,6 @@ const packageFile = require(repoRoot + '/package.json');
 import { getIPAddress } from '../helpers';
 import {
 	getCanvas,
-	resetCountdownTemp,
 	checkSession,
 	checkUserAuthByToken,
 	checkBan,
@@ -55,9 +54,8 @@ const checkAccessWrapper = (
 			if (checkBan({ token, ip })) {
 				Log('Error: user is banned', token, ip);
 
-				const randomDataStream = fs.createReadStream('/dev/random', { start: 0, end: 104857599 });
-				res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': 104857600 });
-				randomDataStream.pipe(res);
+				res.writeHead(403, { 'Content-Type': 'text/plain' });
+				res.end('fail');
 
 				return;
 			}
@@ -163,10 +161,6 @@ export const webServerHandler = async (req: IncomingMessage, res: ServerResponse
 		const _isSomeAuth = _twitchAuth || _steamAuth || _discordAuth || _telegramAuth || _vkAuth || _localAuth;
 
 		if (_isSomeAuth) {
-			const token = getToken(req);
-
-			resetCountdownTemp(token);
-
 			return;
 		}
 

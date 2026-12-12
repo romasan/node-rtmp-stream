@@ -28,6 +28,7 @@ import { countdown } from './countdown';
 import { user } from './user';
 import { expand } from './expand';
 import { pause } from './pause';
+import { antibot } from './antibot';
 
 const getHistory = (req: IncomingMessage, res: ServerResponse) => {
 	res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -35,6 +36,7 @@ const getHistory = (req: IncomingMessage, res: ServerResponse) => {
 };
 
 let routes: Record<string, any> = {
+	'antibot': antibot,
 	'stats': stats,
 	'streamSettings': streamSettings,
 	'updateFreezedFrame': updateFreezedFrame,

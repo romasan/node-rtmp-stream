@@ -6,16 +6,16 @@ import { addBan, BAN_TYPES, BanList, BanType, loadBans, removeBan } from './api'
 import * as s from './Bans.module.scss';
 
 const categories: Record<BanType, { title: string; label: string; placeholder: string; empty: string }> = {
+	account: { title: 'Учётки', label: 'ID учётки', placeholder: 'twitch:123456', empty: 'Заблокированных учёток пока нет.' },
 	token: { title: 'Сессии', label: 'Токен сессии', placeholder: 'UUID или токен', empty: 'Заблокированных сессий пока нет.' },
 	ip: { title: 'IP', label: 'IP-адрес', placeholder: '192.0.2.1 или 2001:db8::1', empty: 'Заблокированных IP пока нет.' },
 	nick: { title: 'Ники', label: 'Никнейм', placeholder: 'Никнейм пользователя', empty: 'Банов по никнейму пока нет.' },
 	mute: { title: 'Мьюты', label: 'Никнейм', placeholder: 'Никнейм пользователя', empty: 'Мьютов в чате пока нет.' },
 };
-const emptyFields = (): Record<BanType, string> => ({ token: '', ip: '', nick: '', mute: '' });
+const emptyFields = (): Record<BanType, string> => ({ account: '', token: '', ip: '', nick: '', mute: '' });
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Не удалось выполнить запрос. Попробуйте ещё раз.';
 const termLabel = (type: BanType, term: true | number) => {
-	// IP and mute expiration is not enforced by the current backend.
-	if (term === true || type === 'ip' || type === 'mute') return 'Бессрочно';
+	if (term === true) return 'Бессрочно';
 	if (term <= Date.now()) return 'Срок истёк';
 	return `До ${new Date(term).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
 };
