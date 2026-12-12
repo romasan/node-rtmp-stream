@@ -30,6 +30,7 @@ const {
 		secure,
 		activityDuration,
 		maxConnectionsWithOneIP,
+		maxSocketsWithOneIP = 50,
 	},
 	finishTimeStamp,
 	finishText,
@@ -187,6 +188,7 @@ export const checkHasWSConnect = (token: string) => {
 // Keep socket references by token, but reserve IP capacity by authorized account.
 const ipConnections = new Map<string, Map<string, number>>();
 const ipAccounts = new Map<string, Set<string>>();
+const ipSocketCount = new Map<string, number>();
 
 const getIPAccounts = (ip: string) => {
 	const activeAccounts = new Set<string>();
@@ -278,7 +280,7 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 
 	webServer.listen(port, 'localhost');
 
-	wss = new WebSocket.Server({ server: webServer });
+	wss = new WebSocket.Server({ server: webServer, maxPayload: 16 * 1024 });
 
 	wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
 		const token = getToken(req);
@@ -302,6 +304,16 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 			Log(`Error: WebSocket IP connection limit exceeded - ${rateLimit}`);
 			ws.close(1008, 'IP connection limit exceeded');
 			return;
+		}
+		// Account limits do not bound guests, so every socket counts against the IP.
+		const sockets = ip ? (ipSocketCount.get(ip) || 0) : 0;
+		if (ip && sockets >= maxSocketsWithOneIP) {
+			Log(`Error: WebSocket IP socket limit exceeded - ${ip} (${sockets})`);
+			ws.close(1008, 'IP socket limit exceeded');
+			return;
+		}
+		if (ip) {
+			ipSocketCount.set(ip, sockets + 1);
 		}
 		const onlineCount = getOnlineCountUniqUUID();
 		const countdown = getCountdown(token, onlineCount) * 1000;
@@ -332,6 +344,14 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 			// Удаляем соединение при закрытии
 			if (ip) {
 				removeIPConnection(ip, token);
+
+				const left = (ipSocketCount.get(ip) || 1) - 1;
+
+				if (left > 0) {
+					ipSocketCount.set(ip, left);
+				} else {
+					ipSocketCount.delete(ip);
+				}
 			}
 
 			broadcastOnline();

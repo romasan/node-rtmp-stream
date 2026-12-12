@@ -24,8 +24,8 @@ const byToken = (req: IncomingMessage, res: ServerResponse) => {
 			// table,
 			total: table.length,
 			IPs,
-			firstLogin: table[0][0],
-			lastLogin: table[table.length - 1][0],
+			firstLogin: table[0]?.[0] ?? null,
+			lastLogin: table[table.length - 1]?.[0] ?? null,
 		},
 		type: 'token',
 	};

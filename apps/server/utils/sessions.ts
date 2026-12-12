@@ -14,7 +14,7 @@ import {
 	getPathByToken,
 } from '../helpers';
 
-const sessions: Record<string, number> = {};
+let sessions: Record<string, number> = {};
 let failed: Record<string, boolean | number> = {};
 
 const maxLength = 1000;
@@ -111,7 +111,10 @@ export const addSession = (token: string, ip: string) => {
 	addSessionForIP(ip, token);
 
 	delete failed[token];
-	// trimSessions();
+
+	if (Object.keys(sessions).length > (maxLength + gap)) {
+		sessions = trim(sessions);
+	}
 };
 
 export const getSessionUserName = (token: string) => {

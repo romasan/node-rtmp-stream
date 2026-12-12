@@ -17,7 +17,16 @@ const {
 	},
 } = require('../../config.json');
 
+const MAX_AUTH_AGE = 5 * 60;
+const MAX_WEBAPP_AUTH_AGE = 24 * 60 * 60;
+
 const checkTelegramAuth = (query: any, isWebApp = false) => {
+	const authDate = Number(query.auth_date);
+
+	if (!Number.isFinite(authDate) || Date.now() / 1000 - authDate > (isWebApp ? MAX_WEBAPP_AUTH_AGE : MAX_AUTH_AGE)) {
+		return false;
+	}
+
 	const secret: any = (isWebApp ? crypto.createHmac('sha256', 'WebAppData') : crypto.createHash('sha256'))
 		.update(token)
 		.digest();
@@ -29,8 +38,10 @@ const checkTelegramAuth = (query: any, isWebApp = false) => {
 	const hash = crypto.createHmac('sha256', secret)
 		.update(checkString)
 		.digest('hex');
+	const expected = Buffer.from(hash, 'hex');
+	const received = Buffer.from(String(query.hash || ''), 'hex');
 
-	return hash === query.hash;
+	return expected.length === received.length && crypto.timingSafeEqual(expected, received);
 };
 
 const telegram = async (req: IncomingMessage, res: ServerResponse) => {

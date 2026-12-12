@@ -2,7 +2,16 @@ import fs from 'fs';
 import { getPathByToken } from './getPathByToken';
 
 export const getAllSessions = (uuid: string) => {
-    const filePath = getPathByToken(uuid, false);
+    if (typeof uuid !== 'string') {
+        return [];
+    }
+
+    const filePath = getPathByToken(uuid);
+
+    if (!filePath) {
+        return [];
+    }
+
     let table: string[][] = [];
 
     try {

@@ -87,7 +87,7 @@ const index = async (req: IncomingMessage, res: ServerResponse, {
 		?.split(/[?\/]+/ig)[0] as string;
 
 	if (routes[reqUrl]) {
-		routes[reqUrl](req, res);
+		await routes[reqUrl](req, res);
 
 		return;
 	}

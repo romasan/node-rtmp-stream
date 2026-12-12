@@ -13,6 +13,35 @@ import {
 
 const { server: { secure } } = require('../config.json');
 
+const GUEST_WINDOW = 10 * 60_000;
+const GUEST_LIMIT = 20;
+const guestStarts = new Map<string, number[]>();
+
+// Guests are outside the account limit, so new session files need their own per-IP bound.
+const checkGuestStartLimit = (ip: string) => {
+	const now = Date.now();
+	const recent = (guestStarts.get(ip) || []).filter((time) => now - time < GUEST_WINDOW);
+
+	if (recent.length >= GUEST_LIMIT) {
+		guestStarts.set(ip, recent);
+
+		return recent.length;
+	}
+
+	recent.push(now);
+	guestStarts.set(ip, recent);
+
+	if (guestStarts.size > 10_000) {
+		guestStarts.forEach((times, key) => {
+			if (!times.some((time) => now - time < GUEST_WINDOW)) {
+				guestStarts.delete(key);
+			}
+		});
+	}
+
+	return 0;
+};
+
 export const start = (req: IncomingMessage, res: ServerResponse) => {
 	const token = getToken(req);
 	const ip = getIPAddress(req) || '';
@@ -46,6 +75,17 @@ export const start = (req: IncomingMessage, res: ServerResponse) => {
 
 		addSession(token, ip);
 	} else {
+		const guestLimit = checkGuestStartLimit(ip || 'unknown');
+
+		if (guestLimit) {
+			res.writeHead(200, { 'Content-Type': 'text/plain' });
+			res.end('fail');
+
+			Log(`Error: failed start session (guest limit exceeded - ${ip} ${guestLimit})`, token);
+
+			return;
+		}
+
 		const newToken = uuid();
 
 		if (secure) {

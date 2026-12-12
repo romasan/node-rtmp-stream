@@ -69,7 +69,7 @@ const checkAccessWrapper = (
 				return;
 			}
 
-			callback(req, res);
+			await callback(req, res);
 		} else {
 			res.writeHead(200, { 'Content-Type': 'text/plain' });
 			res.end('fail');
@@ -141,13 +141,13 @@ export const webServerHandler = async (req: IncomingMessage, res: ServerResponse
 		const reqUrl = req?.url?.split('?')[0] as string;
 
 		if (routes[reqUrl]) {
-			routes[reqUrl](req, res);
+			await routes[reqUrl](req, res);
 
 			return;
 		}
 
 		if (req.url?.startsWith('/admin/')) {
-			admin(req, res, { getInfo });
+			await admin(req, res, { getInfo });
 
 			return;
 		}
@@ -167,8 +167,10 @@ export const webServerHandler = async (req: IncomingMessage, res: ServerResponse
 		getInfo(req, res);
 	} catch (error) {
 		try {
-			res.writeHead(200);
-			res.end('fail');
+			if (!res.headersSent) {
+				res.writeHead((error as any)?.statusCode || 200);
+				res.end('fail');
+			}
 		} catch (ignire) {}
 
 		Log('Error: url handler', error);

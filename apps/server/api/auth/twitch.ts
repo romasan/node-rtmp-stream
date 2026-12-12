@@ -6,6 +6,10 @@ import {
 	Log,
 	getToken,
 } from '../../utils';
+import {
+	checkOAuthState,
+	createOAuthState,
+} from '../../helpers';
 
 const {
 	server: {
@@ -83,6 +87,10 @@ const twitch = async (req: IncomingMessage, res: ServerResponse) => {
 				const query: any = url.parse(req.url, true).query;
 				const urlEncoded = new URLSearchParams();
 
+				if (!checkOAuthState('twitch', req, query.state)) {
+					throw new Error('Twitch auth state mismatch');
+				}
+
 				urlEncoded.append('client_id', clientId);
 				urlEncoded.append('client_secret', clientSecret);
 				urlEncoded.append('code', query.code);
@@ -121,12 +129,14 @@ const twitch = async (req: IncomingMessage, res: ServerResponse) => {
 
 		} else {
 			const urlEncoded = new URLSearchParams();
+			const state = createOAuthState('twitch', res);
 
 			urlEncoded.append('response_type', 'code');
 			urlEncoded.append('grant_type', 'authorization_code');
 			urlEncoded.append('client_id', clientId);
 			urlEncoded.append('redirect_uri', redirectUri);
 			urlEncoded.append('scope', 'user:read:email');
+			urlEncoded.append('state', state);
 
 			const url = `https://id.twitch.tv/oauth2/authorize?${urlEncoded}`;
 

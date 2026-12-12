@@ -5,11 +5,13 @@ import {
 	getUserData,
 	getOnlineCountList,
 	getToken,
+	checkUserAuthByToken,
 } from '../utils';
 
 export const stats = (req: IncomingMessage, res: ServerResponse) => {
 	const token = getToken(req);
-	const user: any = getUserData(token);
+	// getUserByToken also resolves raw account ids; only real sessions may answer.
+	const user: any = checkUserAuthByToken(token) ? getUserData(token) : {};
 	const total = getTotalPixels();
 	const leaderboard = getTopLeaderboard(10, user.name, user.area);
 	const { onlineCount, onlineList } = getOnlineCountList(100);

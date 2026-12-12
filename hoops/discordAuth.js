@@ -58,11 +58,14 @@ const webServer = http.createServer(async (req, res) => {
     
     if (req.url.startsWith('/auth/discord/api/users/@me')) {
         try {
+            // Header first; the query fallback keeps older servers working during rollout.
+            const header = String(req.headers.authorization || '');
             const { token_type, access_token } = url.parse(req.url, true).query;
-    
+            const authorization = header || `${token_type} ${access_token}`;
+
             const respUserInfo = await fetch('https://discord.com/api/users/@me', {
                 headers: {
-                    'authorization': `${token_type} ${access_token}`,
+                    'authorization': authorization,
                 }
             });
 

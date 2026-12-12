@@ -13,6 +13,7 @@
 		"originAlias": ["https://tg.pixelbattles.ru"],
 		"activityDuration": 600000,
 		"maxConnectionsWithOneIP": 2,
+		"maxSocketsWithOneIP": 50,
 		"proxyIp": true,
 		"auth": {
 			"twitch": {

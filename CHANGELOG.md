@@ -1,5 +1,12 @@
 # Changelog
 
+## 13.12.2026
+- Verify Steam OpenID assertions with `check_authentication` so forged callbacks cannot authorize an arbitrary Steam account.
+- Bind Twitch, Discord and Steam logins to an OAuth `state` cookie and reject stale Telegram signatures (5 minutes for the login widget, a day for the Mini App).
+- Cap request bodies at 64 KB, bound guest `/start` and WebSocket sockets per IP, trim the session map, and limit WebSocket frames to 16 KB.
+- Await async route handlers and log unhandled rejections instead of letting a rejected promise stop the server.
+- Send the Discord access token to the `hoops` service in the `Authorization` header and validate session tokens before reading session files.
+
 ## 12.12.2026
 - Keep anti-bot analysis and workers in server TypeScript; manual tools reuse the shared implementation without server dependencies on tools.
 - Add an admin anti-bot dashboard with worker-based analysis, account/IP bans and timeouts, opt-in automation, evidence and moderation history.

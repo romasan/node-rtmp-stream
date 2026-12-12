@@ -7,6 +7,10 @@ import {
 	Log,
 	getToken,
 } from '../../utils';
+import {
+	checkOAuthState,
+	createOAuthState,
+} from '../../helpers';
 
 const {
 	discord: {
@@ -25,6 +29,10 @@ const {
 	},
 } = require('../../config.json');
 
+if (hoopProtocol !== 'https' && !['localhost', '127.0.0.1', '::1'].includes(hoopHost)) {
+	Log('Warning: Discord auth service is reached over plain HTTP; secrets and tokens are not encrypted in transit');
+}
+
 const discord = async (req: IncomingMessage, res: ServerResponse) => {
 	if (req.url?.startsWith('/auth/discord')) {
 		if (req.url.startsWith('/auth/discord/callback')) {
@@ -32,6 +40,10 @@ const discord = async (req: IncomingMessage, res: ServerResponse) => {
 				const token = getToken(req);
 				const query: any = url.parse(req.url, true).query;
 				const urlEncoded = new URLSearchParams();
+
+				if (!checkOAuthState('discord', req, query.state)) {
+					throw new Error('Discord auth state mismatch');
+				}
 
 				urlEncoded.append('client_id', clientId);
 				urlEncoded.append('client_secret', clientSecret);
@@ -52,7 +64,16 @@ const discord = async (req: IncomingMessage, res: ServerResponse) => {
 
 				const jsonToken = await respToken.json();
 
-				const respUserInfo = await fetch(`${hoopProtocol}://${hoopHost}:${hoopPort}/auth/discord/api/users/@me?token_type=${jsonToken.token_type}&access_token=${jsonToken.access_token}`);
+				if (!jsonToken?.access_token) {
+					throw new Error('Error: failed exchange discord code');
+				}
+
+				// Never carry the access token in a query string: proxies and access logs keep it.
+				const respUserInfo = await fetch(`${hoopProtocol}://${hoopHost}:${hoopPort}/auth/discord/api/users/@me`, {
+					headers: {
+						Authorization: `${jsonToken.token_type || 'Bearer'} ${jsonToken.access_token}`,
+					},
+				});
 
 				const jsonUserInfo = await respUserInfo.json();
 
@@ -76,10 +97,12 @@ const discord = async (req: IncomingMessage, res: ServerResponse) => {
 
 		} else {
 			const urlEncoded = new URLSearchParams();
+			const state = createOAuthState('discord', res);
 
 			urlEncoded.append('client_id', clientId);
 			urlEncoded.append('response_type', 'code');
 			urlEncoded.append('redirect_uri', redirectUri);
+			urlEncoded.append('state', state);
 
 			const url = `https://discord.com/oauth2/authorize?${urlEncoded}&scope=identify+email`;
 
