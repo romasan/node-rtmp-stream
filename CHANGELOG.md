@@ -1,6 +1,7 @@
 # Changelog
 
 ## 12.12.2026
+- Add 50% white fills to login and logout icons to match the toolbar and keep them visible on dark backgrounds.
 - Align canvas rendering and touch coordinates at emulated mobile pixel ratios in Chromium.
 - Reduce window title fonts from 28px to 21px, including the HTML FAQ fallback.
 - Match chat send states to the supplied artwork, including the original arrow, wider bevel and input hover background.
