@@ -1,0 +1,60 @@
+// Original pb-skin.png artwork. Nine-slice keeps corners and bevel thickness fixed.
+export component SkinFrame inherits Rectangle {
+    in property <color> fill: #aaa8d9;
+    Rectangle { x: 4px; y: 4px; width: root.width - 10px; height: root.height - 10px; background: root.fill; }
+    Image {
+        x: 0; y: 0; width: root.width; height: root.height;
+        source: @image-url("skin/window-frame.png", nine-slice(4 6 6 4));
+        image-fit: ImageFit.fill; image-rendering: pixelated;
+    }
+}
+
+export component SkinWell inherits Rectangle {
+    in property <color> fill: #e9e7fd;
+    background: root.fill;
+    Image {
+        x: 0; y: 0; width: root.width; height: root.height;
+        source: @image-url("skin/inner-frame.png", nine-slice(4));
+        image-fit: ImageFit.fill; image-rendering: pixelated;
+    }
+}
+
+export component SkinStripes inherits Image {
+    in property <bool> handle;
+    height: root.handle ? 44px : 24px;
+    source: root.handle ? @image-url("skin/palette-grip.png", nine-slice(0 4 0 4))
+        : @image-url("skin/header-stripes.png", nine-slice(0 4 0 4));
+    image-fit: ImageFit.fill; image-rendering: pixelated;
+}
+
+export component SkinCloseButton inherits Rectangle {
+    callback clicked();
+    width: 26px; height: 26px;
+    forward-focus: button-focus;
+    accessible-role: button; accessible-label: "Закрыть";
+    accessible-action-default => { root.clicked(); }
+    Image {
+        x: 0; y: 0; width: root.width; height: root.height;
+        source: @image-url("skin/close.png");
+        image-fit: ImageFit.fill; image-rendering: pixelated;
+    }
+    Rectangle {
+        background: hit.pressed ? #0002 : hit.has-hover ? #fff1 : transparent;
+    }
+    button-focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space {
+                root.clicked(); return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            visible: button-focus.has-focus;
+            background: transparent; border-width: 1px; border-color: #244e9a;
+        }
+    }
+    hit := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { button-focus.focus(); root.clicked(); }
+    }
+}

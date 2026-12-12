@@ -1,4 +1,5 @@
-import { PaletteFrame } from "palette-frame.slint";
+import { SkinWell } from "skin-frame.slint";
+import { PlayerWindow } from "player-windows.slint";
 
 component LoginProvider inherits Rectangle {
     in property <string> key;
@@ -23,77 +24,40 @@ component LoginProvider inherits Rectangle {
     hit := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(root.key); } }
 }
 
-export component LoginDialog inherits PaletteFrame {
+export component LoginDialog inherits PlayerWindow {
     in property <bool> local;
     callback login(string);
-    callback close();
 
-    fill: #aaa8d9;
-    raised: true;
-    thickness: 3px;
-    TouchArea {}
+    title: "Войти с помощью";
 
-    Text {
-        x: 19px; y: 16px;
-        width: parent.width - 38px; height: 27px;
-        text: "Войти с помощью";
-        color: black;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        font-family: "Custom Font ttf 12h 1.0";
-        font-size: 21px;
-    }
-    close-button := TouchArea {
-        x: parent.width - 40px; y: 10px;
-        width: 30px; height: 30px;
-        mouse-cursor: pointer;
-        accessible-role: button;
-        accessible-label: "Закрыть";
-        accessible-action-default => { root.close(); }
-        clicked => { root.close(); }
-        Rectangle {
-            if close-button.has-hover || close-button.pressed: PaletteFrame {
-                radius: 5px;
-                raised: !close-button.pressed;
-                fill: close-button.pressed ? #8080a6 : #aaa8d9;
-            }
-            Text {
-                width: parent.width; height: parent.height;
-                text: "×"; color: close-button.has-hover ? red : black;
-                font-size: 23px;
-                vertical-alignment: center;
-                horizontal-alignment: center;
-            }
-        }
-    }
-
-    Flickable {
-        x: 18px; y: 61px;
-        width: parent.width - 36px;
-        height: parent.height - 79px;
-        viewport-height: providers.preferred-height + 4px;
-        viewport-width: self.width;
-        PaletteFrame {
-            height: providers.preferred-height + 4px;
-            radius: 5px;
-            fill: #dbdbef;
-            providers := VerticalLayout {
-                x: 2px; y: 2px;
-                width: parent.width - 4px;
-                for provider in [
-                    { key: "twitch", name: "Twitch", icon: @image-url("../../../assets/twitch.svg") },
-                    { key: "discord", name: "Discord", icon: @image-url("../../../assets/discord.svg") },
-                    { key: "steam", name: "Steam", icon: @image-url("../../../assets/steam.svg") },
-                    { key: "telegram", name: "Telegram", icon: @image-url("../../../assets/telegram.svg") },
-                    { key: "vk", name: "VK ID", icon: @image-url("../../../assets/vk.svg") },
-                    { key: "local", name: "Локальный вход", icon: @image-url("../../../assets/login.svg") },
-                ]: LoginProvider {
-                    key: provider.key;
-                    label: provider.name;
-                    icon: provider.icon;
-                    visible: provider.key != "local" || root.local;
-                    height: self.visible ? 50px : 0px;
-                    clicked(key) => { root.login(key); }
+    SkinWell {
+        Flickable {
+            x: 4px; y: 4px;
+            width: parent.width - 8px;
+            height: parent.height - 8px;
+            viewport-height: providers.preferred-height + 4px;
+            viewport-width: self.width;
+            Rectangle {
+                height: providers.preferred-height + 4px;
+                background: #e9e7fd;
+                providers := VerticalLayout {
+                    x: 2px; y: 2px;
+                    width: parent.width - 4px;
+                    for provider in [
+                        { key: "twitch", name: "Twitch", icon: @image-url("../../../assets/twitch.svg") },
+                        { key: "discord", name: "Discord", icon: @image-url("../../../assets/discord.svg") },
+                        { key: "steam", name: "Steam", icon: @image-url("../../../assets/steam.svg") },
+                        { key: "telegram", name: "Telegram", icon: @image-url("../../../assets/telegram.svg") },
+                        { key: "vk", name: "VK ID", icon: @image-url("../../../assets/vk.svg") },
+                        { key: "local", name: "Локальный вход", icon: @image-url("../../../assets/login.svg") },
+                    ]: LoginProvider {
+                        key: provider.key;
+                        label: provider.name;
+                        icon: provider.icon;
+                        visible: provider.key != "local" || root.local;
+                        height: self.visible ? 50px : 0px;
+                        clicked(key) => { root.login(key); }
+                    }
                 }
             }
         }

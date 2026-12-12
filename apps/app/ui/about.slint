@@ -1,5 +1,5 @@
 import { ScrollView } from "std-widgets.slint";
-import { PaletteFrame } from "palette-frame.slint";
+import { SkinWell } from "skin-frame.slint";
 
 component AboutText inherits Text {
     color: black;
@@ -14,12 +14,11 @@ component AboutHeading inherits AboutText {
     font-weight: 700;
 }
 
-export component AboutContent inherits PaletteFrame {
+export component AboutContent inherits SkinWell {
     in property <bool> mobile;
     in property <bool> replay;
     callback open-link(string);
-    fill: #dbdbef;
-    radius: 5px;
+    fill: #e9e7fd;
 
     scroll := ScrollView {
         x: 12px; y: 12px;

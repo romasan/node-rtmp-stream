@@ -1,3 +1,4 @@
+import { SkinFrame } from "skin-frame.slint";
 import { SeasonOption, SeasonPicker } from "season-picker.slint";
 
 component ReplayButton inherits Rectangle {
@@ -53,7 +54,7 @@ component ReplayButton inherits Rectangle {
     }
 }
 
-export component TimelapseControls inherits Rectangle {
+export component TimelapseControls inherits SkinFrame {
     in property <[SeasonOption]> seasons;
     in property <int> season-index: -1;
     in property <[float]> markers;
@@ -97,14 +98,6 @@ export component TimelapseControls inherits Rectangle {
     property <bool> narrow: 30px + 20px + 136px + 20px + root.counter-width
         + 20px + root.season-width > root.content-width;
     height: root.narrow ? 130px : 94px;
-    background: #aaa8d9;
-    border-color: #2d2d3a;
-    border-width: 3px;
-    border-radius: 3px;
-
-    Rectangle { x: 1px; y: 0; width: parent.width - 4px; height: 3px; background: #b6b5eb; }
-    Rectangle { x: 0; y: 1px; width: 3px; height: parent.height - 4px; background: #b6b5eb; }
-
     track := Rectangle {
         x: 13px; y: 13px; width: root.width - 26px; height: 14px;
         background: #6c6c80b3;

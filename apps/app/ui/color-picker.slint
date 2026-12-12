@@ -1,8 +1,8 @@
 import { PaletteFrame } from "palette-frame.slint";
+import { PlayerWindow } from "player-windows.slint";
+import { SkinWell } from "skin-frame.slint";
 
-component ColorInset inherits PaletteFrame {
-    radius: 5px;
-}
+component ColorInset inherits SkinWell {}
 
 component ColorButton inherits PaletteFrame {
     in property <string> label;
@@ -34,51 +34,8 @@ component ColorButton inherits PaletteFrame {
     }
 }
 
-// The picker has the compact title bar used by the original React dialog.
-export component PaletteEditorWindow inherits PaletteFrame {
-    callback close();
-    callback drag(length, length);
-    fill: #aaa8d9;
-    raised: true;
-    thickness: 3px;
-    TouchArea {}
-    Rectangle {
-        x: 7px; y: 27px;
-        width: parent.width - 14px;
-        height: parent.height - 34px;
-        @children
-    }
-    Rectangle {
-        x: 7px; y: 7px;
-        width: parent.width - 37px; height: 16px;
-        for stripe in 4: Rectangle {
-            y: stripe * 4px + 2px;
-            height: 1px; background: #2d2d3a;
-            Rectangle { y: 1px; height: 1px; background: #edeefc; }
-        }
-        TouchArea {
-            property <length> start-x;
-            property <length> start-y;
-            mouse-cursor: grab;
-            pointer-event(event) => {
-                if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
-                    self.start-x = self.mouse-x;
-                    self.start-y = self.mouse-y;
-                }
-            }
-            moved => {
-                if self.pressed { root.drag(self.mouse-x - self.start-x, self.mouse-y - self.start-y); }
-            }
-        }
-    }
-    ColorButton {
-        x: parent.width - 26px; y: 5px;
-        width: 18px; height: 19px;
-        label: "×";
-        label-font: "sans-serif";
-        label-size: 13px;
-        clicked => { root.close(); }
-    }
+export component PaletteEditorWindow inherits PlayerWindow {
+    title: "Цвет";
 }
 
 export component PaletteEditor inherits Rectangle {
@@ -104,9 +61,8 @@ export component PaletteEditor inherits Rectangle {
         x: 0; y: 4px;
         width: root.width - 26px; height: root.gradient-height;
         Rectangle {
-            x: 2px; y: 2px;
-            width: parent.width - 4px; height: parent.height - 4px;
-            border-radius: 3px;
+            x: 4px; y: 4px;
+            width: parent.width - 8px; height: parent.height - 8px;
             clip: true;
             background: root.hue-color;
             Rectangle { background: @linear-gradient(90deg, white 0%, #fff0 100%); }
@@ -136,9 +92,8 @@ export component PaletteEditor inherits Rectangle {
         x: root.width - 20px; y: 4px;
         width: 20px; height: root.gradient-height;
         Rectangle {
-            x: 2px; y: 2px;
-            width: parent.width - 4px; height: parent.height - 4px;
-            border-radius: 3px;
+            x: 4px; y: 4px;
+            width: parent.width - 8px; height: parent.height - 8px;
             clip: true;
             background: @linear-gradient(180deg, red 0%, yellow 16.67%, lime 33.33%, cyan 50%, blue 66.67%, magenta 83.33%, red 100%);
             TouchArea {
@@ -153,7 +108,7 @@ export component PaletteEditor inherits Rectangle {
     }
     Path {
         x: root.width - 26px;
-        y: 6px + root.hue * (root.gradient-height - 4px) - 5px;
+        y: 8px + root.hue * (root.gradient-height - 8px) - 5px;
         width: 5px; height: 10px;
         fill: black;
         commands: "M 0 0 L 5 5 L 0 10 Z";

@@ -1,5 +1,5 @@
 import { ScrollView } from "std-widgets.slint";
-import { PaletteFrame } from "palette-frame.slint";
+import { SkinFrame, SkinWell, SkinStripes, SkinCloseButton } from "skin-frame.slint";
 
 export struct MessageRow {
     time: string,
@@ -35,52 +35,90 @@ export component PlatformIcon inherits Image {
         : @image-url("");
 }
 
-component PanelButton inherits PaletteFrame {
-    in property <string> label;
+export component ChatSendButton inherits Rectangle {
     in property <bool> enabled: true;
     callback clicked();
-    fill: hit.pressed ? #8080a6 : hit.has-hover ? #b5b4ea : #9e9ecc;
-    raised: !hit.pressed;
-    opacity: enabled ? 1 : 0.5;
-    Text { text: root.label; color: black; horizontal-alignment: center; vertical-alignment: center; }
+    private property <bool> keyboard-pressed;
+    out property <bool> pressed: root.enabled && (hit.pressed || root.keyboard-pressed);
+    out property <bool> hovered: root.enabled && hit.has-hover;
+    private property <bool> mouse-focused;
+    forward-focus: button-focus;
+    accessible-role: button;
+    accessible-label: "Отправить сообщение";
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    // Original reference artwork, including the divider, bevel and return-arrow glyph.
+    // Fixed logical size; pixelated sampling preserves the artwork at integer DPI scales.
+    Image {
+        x: 0; y: 0; width: root.width; height: root.height;
+        source: root.pressed ? @image-url("skin/chat-send-pressed.png")
+            : root.hovered ? @image-url("skin/chat-send-hover.png")
+            : @image-url("skin/chat-send-default.png");
+        image-fit: fill;
+        image-rendering: pixelated;
+        opacity: root.enabled ? 1 : 0.5;
+    }
+    button-focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space {
+                root.mouse-focused = false;
+                root.keyboard-pressed = true;
+                return accept;
+            }
+            return reject;
+        }
+        key-released(event) => {
+            if event.text == Key.Return || event.text == Key.Space {
+                if root.keyboard-pressed { root.keyboard-pressed = false; root.clicked(); }
+                return accept;
+            }
+            return reject;
+        }
+        changed has-focus => { if !self.has-focus { root.keyboard-pressed = false; } }
+        Rectangle {
+            visible: button-focus.has-focus && !root.mouse-focused;
+            x: 2px; y: 1px; width: root.width - 3px; height: root.height - 2px;
+            background: transparent; border-width: 1px; border-color: #244e9a;
+        }
+    }
     hit := TouchArea {
         enabled: root.enabled;
-        accessible-role: button;
-        accessible-label: root.label == "×" ? "Закрыть" : "Отправить сообщение";
-        accessible-action-default => { root.clicked(); }
         mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        clicked => { root.mouse-focused = true; button-focus.focus(); root.clicked(); }
     }
 }
 
-export component PlayerWindow inherits PaletteFrame {
-    in property <length> content-top: 31px;
-    in property <length> close-top: 5px;
-    in property <length> close-right: 8px;
+export component PlayerWindow inherits SkinFrame {
+    in property <string> title;
+    in property <length> content-top: 38px;
     callback close();
     callback drag(length, length);
-    fill: #aaa8d9;
-    raised: true;
-    thickness: 3px;
     TouchArea {}
     body := Rectangle {
-        x: 7px;
-        y: root.content-top;
-        width: parent.width - 14px;
-        height: parent.height - root.content-top - 7px;
+        x: 8px; y: root.content-top;
+        width: parent.width - 18px;
+        height: parent.height - root.content-top - 10px;
         @children
     }
-    Rectangle {
-        x: 7px;
-        y: 7px;
-        width: parent.width - 37px;
-        height: 16px;
-        for stripe in 4: Rectangle {
-            y: stripe * 4px + 2px;
-            height: 1px;
-            background: #2d2d3a;
-            Rectangle { y: 1px; height: 1px; background: #edeefc; }
+    header := Rectangle {
+        x: 8px; y: 8px;
+        width: root.width - 52px; height: 24px;
+        property <length> title-width: Math.min(title.preferred-width + 16px, self.width - 16px);
+        property <length> stripe-width: (self.width - self.title-width) / 2;
+        SkinStripes { x: 0; y: 0; width: header.stripe-width; height: 24px; }
+        title := Text {
+            x: header.stripe-width; width: header.title-width;
+            height: Math.max(parent.height, self.preferred-height);
+            y: (parent.height - self.height) / 2;
+            text: root.title; color: black;
+            horizontal-alignment: center; vertical-alignment: center;
+            font-family: "Custom Font ttf 12h 1.0";
+            font-size: 21px;
+            overflow: elide;
         }
+        SkinStripes { x: header.stripe-width + header.title-width; y: 0; width: header.stripe-width; height: 24px; }
         TouchArea {
             property <length> start-x;
             property <length> start-y;
@@ -96,16 +134,9 @@ export component PlayerWindow inherits PaletteFrame {
             }
         }
     }
-    Rectangle {
-        x: parent.width - root.close-right - 18px - 4px;
-        y: root.close-top - 4px;
-        width: 26px; height: 27px;
-        background: #aaa8d9;
-        PanelButton {
-            x: 4px; y: 4px; width: 18px; height: 19px;
-            label: "×";
-            clicked => { root.close(); }
-        }
+    SkinCloseButton {
+        x: root.width - 36px; y: 8px; width: 26px; height: 26px;
+        clicked => { root.close(); }
     }
 }
 
@@ -127,12 +158,11 @@ export component ChatContent inherits Rectangle {
 
     changed days => { scroll.viewport-y = Math.min(0px, scroll.height - scroll.viewport-height); }
 
-    PaletteFrame {
+    SkinWell {
         y: 0;
         width: parent.width;
         height: parent.height - 33px;
-        fill: #dbdbef;
-        radius: 5px;
+        fill: #e9e7fd;
         scroll := ScrollView {
             mouse-drag-pan-enabled: root.mobile;
             x: 5px; y: 5px;
@@ -205,7 +235,7 @@ export component ChatContent inherits Rectangle {
                         visible: day.label != "";
                         y: Math.max(0px, Math.min(parent.height - self.height, -scroll.viewport-y - parent.y));
                         height: heading.preferred-height;
-                        background: #dbdbef;
+                        background: #e9e7fd;
                         heading := Text {
                             text: day.label;
                             color: black;
@@ -218,14 +248,13 @@ export component ChatContent inherits Rectangle {
             }
         }
     }
-    PaletteFrame {
+    SkinWell {
         y: parent.height - 30px; height: 30px;
-        fill: #bbbaf1;
-        radius: 5px;
+        fill: send-button.pressed ? #bdbbf2 : send-button.hovered ? #d3d2fd : #c1bef4;
         Text {
             x: 6px; width: parent.width - 40px;
             text: root.authorized ? "НАПИСАТЬ СООБЩЕНИЕ" : "АВТОРИЗУЙТЕСЬ, ЧТОБЫ НАПИСАТЬ";
-            color: #757575;
+            color: #625e72;
             vertical-alignment: center;
             overflow: elide;
             visible: root.draft == "" && !editor.has-focus;
@@ -259,10 +288,9 @@ export component ChatContent inherits Rectangle {
                 accepted => { root.submit(); }
             }
         }
-        PanelButton {
-            x: parent.width - 28px; y: 2px;
-            width: 26px; height: 26px;
-            label: "↵";
+        send-button := ChatSendButton {
+            x: parent.width - 32px; y: 4px;
+            width: 28px; height: parent.height - 8px;
             enabled: root.authorized && !root.sending;
             clicked => { root.submit(); }
         }
@@ -292,7 +320,7 @@ component PlayerLine inherits HorizontalLayout {
     StatisticsText { text: entry.count; }
 }
 
-export component StatisticsContent inherits PaletteFrame {
+export component StatisticsContent inherits SkinWell {
     in property <bool> mobile;
     out property <length> content-height: rows.preferred-height + 24px;
     in-out property <length> scroll-position <=> scroll.viewport-y;
@@ -302,8 +330,7 @@ export component StatisticsContent inherits PaletteFrame {
     in property <[PlayerRow]> leaders;
     in property <[PlayerRow]> players;
 
-    fill: #dbdbef;
-    radius: 5px;
+    fill: #e9e7fd;
     scroll := ScrollView {
         mouse-drag-pan-enabled: root.mobile;
         x: 12px; y: 12px;

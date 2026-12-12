@@ -51,5 +51,60 @@ fn about_window_opens_closes_and_protects_the_field_on_desktop_and_mobile() {
         let top = 55_f32.min(height as f32 - panel_height).max(40.);
         click(&window, left + panel_width - 17., top + 14.);
         assert!(ui.invoke_field_area(center, 100.), "close button restores access to the field");
+
+        // The login dialog shares the window chrome, but keeps provider clicks and closing.
+        for local in [false, true] {
+            ui.set_local(local);
+            ui.set_panel(1);
+            let chosen = Rc::new(std::cell::RefCell::new(String::new()));
+            ui.on_navigate({ let chosen = chosen.clone(); move |url| { *chosen.borrow_mut() = url.to_string(); } });
+            window.draw_if_needed(|renderer| {
+                let mut pixels = vec![slint::Rgb8Pixel::default(); (width * height) as usize];
+                renderer.render(&mut pixels, width as usize);
+                if std::env::var_os("PIXELBATTLE_TEST_SCREENSHOTS").is_some() {
+                    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join(format!("../../target/login-{width}-{local}.png"));
+                    let mut encoder = png::Encoder::new(std::fs::File::create(path).unwrap(), width, height);
+                    encoder.set_color(png::ColorType::Rgb);
+                    encoder.write_header().unwrap().write_image_data(&pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect::<Vec<_>>()).unwrap();
+                }
+            });
+            let login_height = if local { 383. } else { 333. };
+            let login_top = (height as f32 - login_height) / 2.;
+            click(&window, center, login_top + 60.);
+            assert_eq!(&*chosen.borrow(), "/login/?twitch");
+            let provider = if local { "local" } else { "vk" };
+            click(&window, center, login_top + if local { 310. } else { 260. });
+            assert_eq!(&*chosen.borrow(), &format!("/login/?{provider}"));
+            click(&window, center + 168. - 17., login_top + 16.);
+            assert_eq!(ui.get_panel(), 0, "shared close button dismisses login");
+        }
+
+        ui.set_panel(5);
+        ui.set_editor_hex("#996ba2".into());
+        ui.set_editor_hue_color(slint::Color::from_rgb_u8(255, 0, 255));
+        ui.set_editor_color(slint::Color::from_rgb_u8(153, 107, 162));
+        ui.set_editor_saturation(0.34);
+        ui.set_editor_value(0.64);
+        window.draw_if_needed(|renderer| {
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (width * height) as usize];
+            renderer.render(&mut pixels, width as usize);
+            if std::env::var_os("PIXELBATTLE_TEST_SCREENSHOTS").is_some() {
+                let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join(format!("../../target/color-picker-{width}.png"));
+                let mut encoder = png::Encoder::new(std::fs::File::create(path).unwrap(), width, height);
+                encoder.set_color(png::ColorType::Rgb);
+                encoder.write_header().unwrap().write_image_data(&pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect::<Vec<_>>()).unwrap();
+            }
+        });
+        let editor_left = if mobile { width as f32 - 250. } else { 200. };
+        let editor_top = height as f32 - if mobile { 350. } else { 400. };
+        let adjusted = Rc::new(std::cell::Cell::new(false));
+        ui.on_adjust_color({ let adjusted = adjusted.clone(); move |_, _, _| adjusted.set(true) });
+        click(&window, editor_left + 100., editor_top + 100.);
+        assert!(adjusted.get(), "color selection still works inside the new recessed border");
+        click(&window, editor_left + 244. - 23., editor_top + 21.);
+        assert_eq!(ui.get_panel(), 0, "shared close button dismisses the color picker");
+
     }
 }

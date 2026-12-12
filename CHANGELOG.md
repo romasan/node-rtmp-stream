@@ -1,5 +1,15 @@
 # Changelog
 
+## 12.12.2026
+- Reduce window title fonts from 28px to 21px, including the HTML FAQ fallback.
+- Match chat send states to the supplied artwork, including the original arrow, wider bevel and input hover background.
+- Integrate the chat send button into the input border with light hover, dark pressed state, a white active arrow and keyboard support.
+- Remove the one-off skin extraction script and its README instructions; builds use the existing skin assets.
+- Apply the shared pb-skin window frame and recessed inner borders to the color picker, with the title "Цвет".
+- Use extracted pb-skin artwork and nine-slice borders to preserve original bevels, stripes and close icons across existing window sizes.
+- Match the reference grey recessed close button, neutral header and palette stripes, and sunken inner window borders.
+- Restyle Chat, Rating, FAQ, login, palette and timelapse frames to match pb-skin.png with square bevels and striped window titles.
+
 ## 06.12.2026
 - Extend timelapse speed presets with 0.01x, 0.05x and 16x, including step controls and dropdown selection.
 - Add 0.1x timelapse speed and restore click-to-toggle pixel counts and elapsed/total viewing time without a unit selector.
