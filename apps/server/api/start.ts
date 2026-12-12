@@ -1,6 +1,6 @@
 import { v4 as uuid } from 'uuid';
 import { IncomingMessage, ServerResponse } from 'http';
-import { getIPAddress } from '../helpers';
+import { getIPAddress, getIPLimitKey } from '../helpers';
 import {
 	checkIPRateLimit,
 	checkBan,
@@ -14,7 +14,7 @@ import {
 const { server: { secure } } = require('../config.json');
 
 const GUEST_WINDOW = 10 * 60_000;
-const GUEST_LIMIT = 20;
+const GUEST_LIMIT = 100;
 const guestStarts = new Map<string, number[]>();
 
 // Guests are outside the account limit, so new session files need their own per-IP bound.
@@ -75,11 +75,12 @@ export const start = (req: IncomingMessage, res: ServerResponse) => {
 
 		addSession(token, ip);
 	} else {
-		const guestLimit = checkGuestStartLimit(ip || 'unknown');
+		const guestLimit = checkGuestStartLimit(getIPLimitKey(ip) || 'unknown');
 
 		if (guestLimit) {
 			res.writeHead(200, { 'Content-Type': 'text/plain' });
-			res.end('fail');
+			// The client waits longer on "busy" instead of retrying every few seconds.
+			res.end('busy');
 
 			Log(`Error: failed start session (guest limit exceeded - ${ip} ${guestLimit})`, token);
 

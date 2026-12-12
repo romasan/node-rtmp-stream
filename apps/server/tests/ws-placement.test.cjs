@@ -24,8 +24,11 @@ function fixture(serverOverrides = {}, validSession = true, withPlacement = fals
   }
   const auth = load('../utils/auth.ts', {
     '../repoRoot': { repoRoot: '/test' },
-    fs: { existsSync: () => false, createWriteStream: () => ({ write() {} }), writeFile() {} },
-    '../helpers': { validateToken: token => Boolean(token) }, '../config.json': config,
+    fs: { existsSync: () => false, createWriteStream: () => ({ write() {} }), writeFile() {}, statSync: () => ({ mtimeMs: 0 }) },
+    '../helpers': { validateToken: token => Boolean(token), getPathByToken: () => '/test/session' },
+    './sessions': { checkSession: token => Boolean(token) },
+    './log': { Log() {} },
+    '../config.json': config,
   });
   function setAccount(token, account) {
     knownTokens.add(token);

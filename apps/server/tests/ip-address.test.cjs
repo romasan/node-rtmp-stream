@@ -31,3 +31,32 @@ test('canonicalizes equivalent IPv6 and IPv4-mapped IPv6 addresses', () => {
   assert.equal(resolveIP(true, '0:0:0:0:0:ffff:c000:201'), '192.0.2.1');
   assert.equal(resolveIP(false, undefined, '::ffff:192.0.2.1'), '192.0.2.1');
 });
+
+function limitKey(ip) {
+  const exports = {};
+  const source = fs.readFileSync(require.resolve('../helpers/getIPAddress.ts'), 'utf8');
+  vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, {
+    exports, URL, require: name => name === '../config.json' ? { server: { proxyIp: false } } : require(name),
+  });
+  return exports.getIPLimitKey(ip);
+}
+
+test('IPv4 addresses are used as the limit key unchanged', () => {
+  assert.equal(limitKey('192.0.2.1'), '192.0.2.1');
+});
+
+test('IPv6 addresses in one /64 share a limit key', () => {
+  assert.equal(limitKey('2001:db8:1:2::1'), '2001:db8:1:2::/64');
+  assert.equal(limitKey('2001:db8:1:2:ffff:aaaa:bbbb:cccc'), '2001:db8:1:2::/64');
+  assert.equal(limitKey('2001:0DB8:0001:0002:0000:0000:0000:0001'), '2001:db8:1:2::/64');
+});
+
+test('different IPv6 /64s get different limit keys', () => {
+  assert.notEqual(limitKey('2001:db8:1:2::1'), limitKey('2001:db8:1:3::1'));
+});
+
+test('missing or invalid addresses do not produce a shared key', () => {
+  assert.equal(limitKey(undefined), '');
+  assert.equal(limitKey(''), '');
+  assert.equal(limitKey('not-an-ip'), 'not-an-ip');
+});

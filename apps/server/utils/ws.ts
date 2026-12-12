@@ -7,7 +7,7 @@ import fs from 'fs';
 import https from 'https';
 import http, { IncomingMessage, ServerResponse } from 'http';
 import { getCountdown } from './countdown';
-import { getIPAddress } from '../helpers';
+import { getIPAddress, getIPLimitKey } from '../helpers';
 import { checkSession, getToken } from './sessions';
 import {
 	checkUserAuthByToken,
@@ -221,7 +221,7 @@ export const checkIPRateLimit = (req: IncomingMessage) => {
 	// Guests must be able to create a session and log into an existing account.
 	// Pixel placement separately requires authorization.
 	if (!account) return false;
-	const ip = getIPAddress(req) || '';
+	const ip = getIPLimitKey(getIPAddress(req));
 	const accounts = getIPAccounts(ip);
 	if (accounts.has(account)) return false;
 	const count = accounts.size;
@@ -299,6 +299,7 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 		}
 
 		const ip = getIPAddress(req);
+		const ipKey = getIPLimitKey(ip);
 		const rateLimit = checkIPRateLimit(req);
 		if (rateLimit) {
 			Log(`Error: WebSocket IP connection limit exceeded - ${rateLimit}`);
@@ -306,14 +307,14 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 			return;
 		}
 		// Account limits do not bound guests, so every socket counts against the IP.
-		const sockets = ip ? (ipSocketCount.get(ip) || 0) : 0;
-		if (ip && sockets >= maxSocketsWithOneIP) {
-			Log(`Error: WebSocket IP socket limit exceeded - ${ip} (${sockets})`);
+		const sockets = ipKey ? (ipSocketCount.get(ipKey) || 0) : 0;
+		if (ipKey && sockets >= maxSocketsWithOneIP) {
+			Log(`Error: WebSocket IP socket limit exceeded - ${ipKey} (${sockets})`);
 			ws.close(1008, 'IP socket limit exceeded');
 			return;
 		}
-		if (ip) {
-			ipSocketCount.set(ip, sockets + 1);
+		if (ipKey) {
+			ipSocketCount.set(ipKey, sockets + 1);
 		}
 		const onlineCount = getOnlineCountUniqUUID();
 		const countdown = getCountdown(token, onlineCount) * 1000;
@@ -325,8 +326,8 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 		(ws as any)._lastActivity = Date.now();
 
 		// Добавляем соединение в систему отслеживания IP
-		if (ip) {
-			addIPConnection(ip, token);
+		if (ipKey) {
+			addIPConnection(ipKey, token);
 		}
 
 		send(token, 'init', {
@@ -342,15 +343,15 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 
 		ws.on('close', () => {
 			// Удаляем соединение при закрытии
-			if (ip) {
-				removeIPConnection(ip, token);
+			if (ipKey) {
+				removeIPConnection(ipKey, token);
 
-				const left = (ipSocketCount.get(ip) || 1) - 1;
+				const left = (ipSocketCount.get(ipKey) || 1) - 1;
 
 				if (left > 0) {
-					ipSocketCount.set(ip, left);
+					ipSocketCount.set(ipKey, left);
 				} else {
-					ipSocketCount.delete(ip);
+					ipSocketCount.delete(ipKey);
 				}
 			}
 

@@ -2,7 +2,7 @@ export { validateToken } from './validateToken';
 export { getPathByToken } from './getPathByToken';
 export { getPostPayload } from './getPostPayload';
 export { addSessionForIP } from './addSessionForIP';
-export { getIPAddress } from './getIPAddress';
+export { getIPAddress, getIPLimitKey } from './getIPAddress';
 export { inRange } from './inRange';
 export { parseCookies } from './parseCookies';
 export { getFileLinesCount } from './getFileLinesCount';

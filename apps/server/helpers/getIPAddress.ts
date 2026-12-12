@@ -26,3 +26,33 @@ export const getIPAddress = (req: IncomingMessage) => {
 
 	return normalizeIP(req.socket.remoteAddress);
 };
+
+const expandIPv6 = (ip: string) => {
+	const [left, right] = ip.split('::');
+	const leftGroups = left ? left.split(':') : [];
+	const rightGroups = right === undefined ? [] : (right ? right.split(':') : []);
+	const missing = 8 - leftGroups.length - rightGroups.length;
+	const groups = right === undefined
+		? leftGroups
+		: [...leftGroups, ...Array(Math.max(missing, 0)).fill('0'), ...rightGroups];
+
+	return groups.map((group) => parseInt(group || '0', 16));
+};
+
+/**
+ * One subscriber usually owns a whole /64, so limiting per exact address
+ * lets a single client rotate addresses and bypass every per-IP limit.
+ */
+export const getIPLimitKey = (ip?: string) => {
+	if (!ip || isIP(ip) !== 6) {
+		return ip || '';
+	}
+
+	const groups = expandIPv6(ip);
+
+	if (groups.length !== 8 || groups.some((group) => Number.isNaN(group))) {
+		return ip;
+	}
+
+	return `${groups.slice(0, 4).map((group) => group.toString(16)).join(':')}::/64`;
+};

@@ -15,6 +15,7 @@ let snapshotRequest;
 let statsRequest;
 let reconnectTimer;
 let connectTimer;
+let sessionBusyRetries = 0;
 let heartbeat;
 let contextTimer;
 let halted = false;
@@ -419,6 +420,7 @@ export function reconnect_now() {
     if (halted) return;
     reconnect();
     clearTimeout(reconnectTimer);
+    sessionBusyRetries = 0;
     void connect();
 }
 
@@ -444,7 +446,16 @@ async function connect(attempt) {
     try {
         const status = await pendingStatus;
         if (halted || controller.signal.aborted) return;
+        if (status === 'busy') {
+            // The server refused a new guest session; retrying every few seconds only keeps it busy.
+            clearTimeout(connectTimer);
+            sessionBusyRetries += 1;
+            const delay = Math.min(30000 * 2 ** (sessionBusyRetries - 1), 300000);
+            reconnectTimer = setTimeout(reconnect, delay);
+            return;
+        }
         if (status !== 'ok' && status !== 'qq') throw new Error('Session unavailable');
+        sessionBusyRetries = 0;
         client.moderator(status === 'qq');
         const connection = new WebSocket(wsUrl);
         socket = connection;

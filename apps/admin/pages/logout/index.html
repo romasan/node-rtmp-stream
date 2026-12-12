@@ -7,7 +7,13 @@
 			const useProxy = isLocalhost && (location.port === '1234' || location.port === '1420');
 			const APIhost = useProxy ? `${location.origin}/__api` : `${protocol}//${isLocalhost ? '' : 'api.'}${hostname.replace('www.', '')}${isLocalhost ? ':8080' : ''}`;
 
-			document.location.href = `${APIhost}/auth/logout`;
+			// POST keeps a plain link/navigation from logging the user out (GET CSRF).
+			// A form submit follows the server redirect even when this page is on another origin.
+			const form = document.createElement('form');
+			form.method = 'POST';
+			form.action = `${APIhost}/auth/logout`;
+			document.body.appendChild(form);
+			form.submit();
 		</script>
 	</head>
 	<body>

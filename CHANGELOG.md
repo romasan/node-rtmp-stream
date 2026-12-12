@@ -1,6 +1,12 @@
 # Changelog
 
 ## 13.12.2026
+- Require a live server session before `authorizeUser` binds a token, cap tokens per account and prune abandoned ones from `auth.json`.
+- Key the chat cooldown by account instead of token so extra tabs and reconnects cannot bypass it.
+- Make logout POST-only and update the admin logout page, closing the GET logout CSRF.
+- Group IPv6 addresses by `/64` for all per-IP limits so clients cannot rotate within their subnet.
+- Raise the guest `/start` limit to 100 per 10 minutes and answer `busy` with exponential client backoff.
+- Accept `moderatorIds` (immutable Twitch user ids) alongside the mutable moderator nick list.
 - Verify Steam OpenID assertions with `check_authentication` so forged callbacks cannot authorize an arbitrary Steam account.
 - Bind Twitch, Discord and Steam logins to an OAuth `state` cookie and reject stale Telegram signatures (5 minutes for the login widget, a day for the Mini App).
 - Cap request bodies at 64 KB, bound guest `/start` and WebSocket sockets per IP, trim the session map, and limit WebSocket frames to 16 KB.

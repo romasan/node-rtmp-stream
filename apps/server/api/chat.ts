@@ -10,6 +10,7 @@ import {
 	send,
 	getToken,
 } from '../utils';
+import { getAuthID } from '../utils/auth';
 
 const DEFAUL_COOLDOWN = 5_000;
 
@@ -32,12 +33,14 @@ export const chat = async (req: IncomingMessage, res: ServerResponse) => {
 		}
 
 		const cd = getValue('cooldown');
+		// One account can hold many tokens; cooldown follows the account, not the cookie.
+		const cacheKey = getAuthID(token) || token;
 
 		if (
-			cache[token] &&
-			(Date.now() - cache[token].time) < (typeof cd === 'number' ? cd : DEFAUL_COOLDOWN)
+			cache[cacheKey] &&
+			(Date.now() - cache[cacheKey].time) < (typeof cd === 'number' ? cd : DEFAUL_COOLDOWN)
 		) {
-			cache[token].time = Date.now();
+			cache[cacheKey].time = Date.now();
 
 			res.writeHead(429, { 'Content-Type': 'text/plain' });
 			res.end('fail');
@@ -56,10 +59,10 @@ export const chat = async (req: IncomingMessage, res: ServerResponse) => {
 		}
 
 		if (
-			cache[token] &&
-			cache[token].text === postPayload.slice(0, 100)
+			cache[cacheKey] &&
+			cache[cacheKey].text === postPayload.slice(0, 100)
 		) {
-			cache[token].time = Date.now();
+			cache[cacheKey].time = Date.now();
 
 			res.writeHead(200, { 'Content-Type': 'text/plain' });
 			res.end('fail');
@@ -77,7 +80,7 @@ export const chat = async (req: IncomingMessage, res: ServerResponse) => {
 			return;
 		}
 
-		cache[token] = {
+		cache[cacheKey] = {
 			time: Date.now(),
 			text: postPayload.slice(0, 100),
 		}

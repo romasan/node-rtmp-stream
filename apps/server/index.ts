@@ -6,6 +6,7 @@ import {
     expandsInit,
     initServer,
     Log,
+    pruneAbandonedTokens,
 } from './utils';
 import { webServerHandler } from './api';
 import { initAntiBot } from './utils/antibot';
@@ -23,3 +24,15 @@ expandsInit();
 initServer(webServerHandler);
 
 setInterval(saveCanvas, 60 * 1000);
+
+// Abandoned sessions otherwise keep their tokens in auth.json forever.
+const pruneTokens = () => {
+    const removed = pruneAbandonedTokens();
+
+    if (removed) {
+        Log(`Removed ${removed} abandoned account tokens`);
+    }
+};
+
+setTimeout(pruneTokens, 60 * 1000).unref();
+setInterval(pruneTokens, 6 * 60 * 60 * 1000).unref();

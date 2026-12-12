@@ -4,12 +4,15 @@ import { repoRoot } from '../repoRoot';
  */
 
 import fs from 'fs';
-import { validateToken } from '../helpers';
+import { validateToken, getPathByToken } from '../helpers';
 import { IUsers, IParsedUser } from '../types';
+import { checkSession } from './sessions';
+import { Log } from './log';
 
 const {
 	adminEmail,
 	moderatorNicks,
+	moderatorIds,
 } = require('../config.json');
 
 const DBFileName = repoRoot + '/db/auth.json';
@@ -94,8 +97,13 @@ const saveUsers = () => {
 	);
 };
 
+const MAX_ACCOUNT_TOKENS = 10;
+const SESSION_TTL = 30 * 24 * 60 * 60_000;
+const PRUNE_BATCH = 200;
+
 export const authorizeUser = (token: string, data: any) => {
-	if (!validateToken(token)) {
+	// Bind only tokens that belong to a session this server actually issued.
+	if (!validateToken(token) || !checkSession(token)) {
 		return;
 	}
 
@@ -106,13 +114,21 @@ export const authorizeUser = (token: string, data: any) => {
 	}
 
 	const authId = `${user.area}:${user.id}`;
-	
+
 	users.authorized[authId] = data;
 	users.sessions[token] = authId;
 	users.accounts[authId] = [
 		...(users.accounts[authId]?.filter((value: string) => value !== token) || []),
 		token,
 	];
+
+	// Abandoned browser sessions must not grow auth.json without bound.
+	while (users.accounts[authId].length > MAX_ACCOUNT_TOKENS) {
+		const evicted = users.accounts[authId].shift() as string;
+
+		delete users.sessions[evicted];
+	}
+
 	users.nicknames[user.area][user.name] = authId;
 
 	saveUsers();
@@ -123,6 +139,14 @@ export const checkUserAuthByToken = (token: string) => {
 };
 
 const _moderators = (moderatorNicks || '').split(',');
+const _moderatorIds = String(moderatorIds || '')
+	.split(',')
+	.map((id: string) => id.trim())
+	.filter(Boolean);
+
+if (_moderators.some(Boolean) && !_moderatorIds.length) {
+	Log('Warning: moderatorNicks matches a mutable Twitch display name; set moderatorIds instead');
+}
 
 // TODO roles
 export const checkIsAdmin = (token: string) => {
@@ -133,8 +157,13 @@ export const checkIsAdmin = (token: string) => {
 		return true;
 	}
 
-	// moderator
-	if (Boolean(user) && _moderators.length && _moderators.includes(user?._authType === 'twitch' && user?.data?.[0]?.display_name)) {
+	// moderator by immutable Twitch user id
+	if (Boolean(user) && user?._authType === 'twitch' && _moderatorIds.includes(String(user?.data?.[0]?.id))) {
+		return true;
+	}
+
+	// moderator by display name (legacy, mutable — prefer moderatorIds)
+	if (Boolean(user) && _moderators.some(Boolean) && _moderators.includes(user?._authType === 'twitch' && user?.data?.[0]?.display_name)) {
 		return true;
 	}
 
@@ -279,6 +308,71 @@ export const getSessionsByNick = (nick: string): string[] => {
 
 	return authIDs.reduce((list, authId) => [
 		...list,
-		...users.accounts[authId],
+		...(users.accounts[authId] || []),
 	] as any, []);
+};
+
+/**
+ * Drops tokens whose session file has not been touched for a month.
+ * Runs in a bounded batch so a large auth.json never blocks the event loop.
+ */
+export const pruneAbandonedTokens = (batch = PRUNE_BATCH) => {
+	const now = Date.now();
+	let removed = 0;
+
+	Object.keys(users.accounts).forEach((authId) => {
+		const tokens = users.accounts[authId];
+
+		if (!Array.isArray(tokens)) {
+			delete users.accounts[authId];
+
+			return;
+		}
+
+		users.accounts[authId] = tokens.filter((token) => {
+			if (removed >= batch) {
+				return true;
+			}
+
+			const filePath = getPathByToken(token);
+			let abandoned = false;
+
+			try {
+				abandoned = !filePath || (now - fs.statSync(filePath).mtimeMs) > SESSION_TTL;
+			} catch (error) {
+				// A missing session file can never authenticate again; other errors are transient.
+				abandoned = (error as { code?: string })?.code === 'ENOENT';
+			}
+
+			if (!abandoned) {
+				return true;
+			}
+
+			delete users.sessions[token];
+			removed++;
+
+			return false;
+		});
+
+		if (!users.accounts[authId].length) {
+			delete users.accounts[authId];
+			delete users.authorized[authId];
+		}
+	});
+
+	const nicknames = users.nicknames as unknown as Record<string, Record<string, string>>;
+
+	Object.keys(nicknames).forEach((area) => {
+		Object.entries(nicknames[area]).forEach(([name, authId]) => {
+			if (!users.accounts[authId]) {
+				delete nicknames[area][name];
+			}
+		});
+	});
+
+	if (removed) {
+		saveUsers();
+	}
+
+	return removed;
 };
