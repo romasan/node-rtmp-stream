@@ -223,6 +223,14 @@ export component App inherits Window {
     in-out property <bool> chat-open;
     property <bool> stats-open;
     property <bool> about-open;
+    in property <string> build-commit: "unknown";
+    property <int> faq-clicks;
+    out property <bool> build-toast-visible;
+    build-toast-timer := Timer {
+        interval: 2s;
+        running: root.build-toast-visible;
+        triggered => { root.build-toast-visible = false; }
+    }
     in-out property <bool> new-mention;
     in-out property <string> chat-draft;
     in-out property <bool> chat-sending;
@@ -725,6 +733,12 @@ export component App inherits Window {
             clicked => {
                 root.about-open = !root.about-open;
                 if root.about-open { root.raise-window(3); }
+                root.faq-clicks += 1;
+                if root.faq-clicks == 10 {
+                    root.faq-clicks = 0;
+                    root.build-toast-visible = true;
+                    build-toast-timer.restart();
+                }
             }
         }
         if root.moderator && !root.replay: IconButton {
@@ -1120,6 +1134,26 @@ export component App inherits Window {
             local: root.local;
             login(provider) => { root.navigate("/login/?" + provider); }
             close => { root.panel = 0; }
+        }
+    }
+
+    if root.build-toast-visible: Rectangle {
+        z: 4;
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - 16px;
+        width: Math.min(root.width - 16px, build-label.preferred-width + 24px);
+        height: 36px;
+        border-radius: 6px;
+        background: #222e;
+        build-label := Text {
+            x: 12px; width: parent.width - 24px;
+            height: parent.height;
+            text: root.build-commit;
+            color: white;
+            font-size: 16px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
         }
     }
 

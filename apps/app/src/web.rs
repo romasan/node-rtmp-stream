@@ -140,6 +140,7 @@ impl Client {
         slint::platform::set_platform(Box::new(backend))
             .map_err(|e| JsValue::from_str(&e.to_string()))?;
         let ui = App::new().map_err(error)?;
+        ui.set_build_commit(env!("PIXELBATTLE_BUILD_COMMIT").into());
         ui.set_telegram(telegram);
         ui.set_local(local);
         ui.set_replay(replay);

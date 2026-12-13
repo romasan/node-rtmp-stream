@@ -1,6 +1,7 @@
 # Changelog
 
 ## 13.12.2026
+- Show the build commit in a two-second bottom toast after every ten FAQ icon taps or clicks.
 - Use a directly tappable HTML chat input in Telegram Mini Apps to open the mobile keyboard while sharing Slint draft and send state.
 - Add delayed hover tooltips to the toolbar for login/logout, chat, rating, timelapse, FAQ and admin.
 - Balance toolbar SVG padding, prevent chat outline clipping and outline the tools gear without changing button placement or hit areas.
