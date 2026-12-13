@@ -2,12 +2,12 @@
 	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9 http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">
 	<url>
-		<loc>https://www.pixelbattles.ru/</loc>
+		<loc>https://pixelbattles.ru/</loc>
 		<lastmod>DATETIME</lastmod>
 		<priority>1.00</priority>
 	</url>
 	<url>
-		<loc>https://www.pixelbattles.ru/timelapse/</loc>
+		<loc>https://pixelbattles.ru/timelapse/</loc>
 		<lastmod>DATETIME</lastmod>
 		<priority>0.80</priority>
 	</url>

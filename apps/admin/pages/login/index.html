@@ -1,0 +1,150 @@
+<html>
+	<head>
+		<title>Авторизация</title>
+		<script>
+			function addScript(src, callback) {
+				const script = document.createElement('script');
+				script.src = src;
+				script.async = true;
+
+				script.onload = function() {
+					if (typeof callback === 'function') {
+						callback();
+					}
+				};
+
+				document.head.appendChild(script);
+			}
+		</script>
+		<style>
+			#root {
+				display: flex;
+				justify-content: center;
+				align-items: center;
+				width: 100%;
+				height: 100%;
+			}
+			.local-form {
+				display: flex;
+				flex-direction: column;
+				gap: 10px;
+				width: 260px;
+			}
+			.local-form input {
+				padding: 8px;
+				font-size: 14pt;
+			}
+			.local-form button {
+				padding: 8px;
+				font-size: 14pt;
+				cursor: pointer;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="root">
+			<div id="content">Авторизация</div>
+			<!-- telegram -->
+			<script id="tg-script"
+				data-telegram-login="PixelBattleOnlineBot"
+				data-size="large"
+				data-radius="10"
+				data-auth-url="https://api.pixelbattles.ru/auth/telegram"
+				data-request-access="write"></script>
+			<!-- vk -->
+			<script>
+				const vk = () => {
+					if ('VKIDSDK' in window) {
+						const VKID = window.VKIDSDK;
+
+						VKID.Config.init({
+							app: 52936975,
+							redirectUrl: `${location.origin}/`,
+							responseMode: VKID.ConfigResponseMode.Callback,
+							source: VKID.ConfigSource.LOWCODE,
+							scope: '',
+						});
+
+						const oneTap = new VKID.OneTap();
+
+						oneTap.render({
+							container: document.querySelector('#content'),
+							showAlternativeLogin: true
+						})
+						.on(VKID.WidgetEvents.ERROR, vkidOnError)
+						.on(VKID.OneTapInternalEvents.LOGIN_SUCCESS, function (payload) {
+							const code = payload.code;
+							const deviceId = payload.device_id;
+
+							VKID.Auth.exchangeCode(code, deviceId)
+								.then(vkidOnSuccess)
+								.catch(vkidOnError);
+						});
+						
+						function vkidOnSuccess(data) {
+							if (typeof data?.access_token !== 'string' || !data.access_token) {
+								vkidOnError(new Error('VK ID did not return an access token'));
+								return;
+							}
+
+							const form = document.createElement('form');
+							form.method = 'POST';
+							form.action = `${APIhost}/auth/vk`;
+							form.hidden = true;
+							const input = document.createElement('input');
+							input.type = 'hidden';
+							input.name = 'access_token';
+							input.value = data.access_token;
+							form.appendChild(input);
+							document.body.appendChild(form);
+							form.submit();
+						}
+						
+						function vkidOnError(error) {
+							console.log('==== vkidOnError', error);
+							document.querySelector('#content').textContent = 'Не удалось войти через VK. Обновите страницу и попробуйте ещё раз.';
+						}
+					}
+				};
+			</script>
+		</div>
+
+		<script>
+			const { hostname, protocol } = document.location;
+			const isLocalhost = (hostname === 'localhost' || hostname === '127.0.0.1');
+			const useProxy = isLocalhost && (location.port === '1234' || location.port === '1420');
+			const APIhost = useProxy ? `${location.origin}/__api` : `${protocol}//${isLocalhost ? '' : 'api.'}${hostname.replace(/^(www|tg)\./, '')}${isLocalhost ? ':8080' : ''}`;
+			const query = location.search.slice(1);
+			const key = [
+				'twitch',
+				'steam',
+				'discord',
+				'telegram',
+				'vk',
+				'local',
+			].includes(query) ? query : 'twitch';
+			const content = document.querySelector('#content');
+
+			if (query === 'telegram') {
+				const tgScript = document.querySelector('#tg-script');
+
+				content.innerHTML = '';
+				tgScript.src = 'https://telegram.org/js/telegram-widget.js?7';
+			} else if (query === 'vk') {
+				content.innerHTML = '';
+				addScript('https://unpkg.com/@vkid/sdk@<3.0.0/dist-sdk/umd/index.js', vk);
+			} else if (query === 'local') {
+				// Сервер создаёт сессию после проверки логина и пароля.
+				content.innerHTML = `
+					<form class="local-form" action="${APIhost}/auth/local" method="POST">
+						<input type="text" name="login" placeholder="Логин" autocomplete="username" />
+						<input type="password" name="password" placeholder="Пароль" autocomplete="current-password" />
+						<button type="submit">Войти</button>
+					</form>
+				`;
+			} else {
+				document.location.href = `${APIhost}/auth/${key}`;
+			}
+		</script>
+	</body>
+</html>

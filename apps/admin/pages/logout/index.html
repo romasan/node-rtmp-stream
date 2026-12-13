@@ -1,0 +1,23 @@
+<html>
+	<head>
+		<title>Выход</title>
+		<script>
+			const { hostname, protocol } = document.location;
+			const isLocalhost = (hostname === 'localhost' || hostname === '127.0.0.1');
+			const useProxy = isLocalhost && (location.port === '1234' || location.port === '1420');
+			const APIhost = useProxy ? `${location.origin}/__api` : `${protocol}//${isLocalhost ? '' : 'api.'}${hostname.replace(/^(www|tg)\./, '')}${isLocalhost ? ':8080' : ''}`;
+
+			// POST keeps a plain link/navigation from logging the user out (GET CSRF).
+			// A form submit follows the server redirect even when this page is on another origin.
+			const form = document.createElement('form');
+			form.method = 'POST';
+			form.action = `${APIhost}/auth/logout`;
+			// The script runs in <head>, before <body> exists.
+			document.documentElement.appendChild(form);
+			form.submit();
+		</script>
+	</head>
+	<body>
+		Выход
+	</body>
+</html>

@@ -1,0 +1,64 @@
+@use '../../styles/gui';
+
+.root {
+	@include gui.panel;
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	width: 282px;
+	min-width: 280px;
+	max-height: calc(100dvh - 70px);
+	max-width: calc(100vw - 16px);
+	overflow: hidden;
+}
+
+.widePanel { width: 642px; }
+.expanded {
+	resize: both;
+	min-height: 120px;
+	padding-bottom: 12px;
+}
+.root:not(.expanded) {
+	// Native resizing writes inline dimensions; keep them for reopening.
+	height: 32px !important;
+	.content { display: none; }
+}
+.draggable { @include gui.header; flex-shrink: 0; }
+.heading { flex: 1; margin-right: 24px; letter-spacing: .02em; }
+.close, .wide { @include gui.headerButton; }
+.close > span { display: block; transform: rotate(0); transition: transform 150ms; }
+.toggled > span { transform: rotate(-90deg); }
+.wided { color: var(--gui-accent); }
+
+.content {
+	flex: 1 1 auto;
+	min-height: 0;
+	container-type: inline-size;
+	overflow: auto;
+	scrollbar-width: thin;
+	scrollbar-color: #555 var(--gui-bg);
+}
+.columns { display: flex; align-items: stretch; }
+.leftSide { flex: 1 1 280px; min-width: 0; }
+.widePanel .leftSide { flex: 0 0 280px; }
+.rightSide {
+	flex: 1 1 360px;
+	width: 360px;
+	min-width: 0;
+	border-left: 1px solid #111;
+	background: var(--gui-surface);
+}
+.empty { display: block; padding: 16px; color: var(--gui-muted); }
+.list tr:hover { background: #333; }
+
+@media (max-width: 680px) {
+	.columns { flex-direction: column; }
+	.leftSide, .widePanel .leftSide { flex: auto; width: 100%; }
+	.rightSide { flex: auto; width: 100%; border-left: 0; border-top: 1px solid #111; }
+}
+
+@container (max-width: 480px) {
+	.columns { flex-direction: column; }
+	.leftSide, .widePanel .leftSide { flex: auto; width: 100%; }
+	.rightSide { flex: auto; width: 100%; border-left: 0; border-top: 1px solid #111; }
+}

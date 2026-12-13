@@ -1,111 +1,52 @@
-const fs = require('fs');
-const { _parseUserData } = require('../server/utils/auth');
-
-const _fixSessionByNickName = () => {
-	const sessions = require('../db/auth.json');
-
-	const tokens = Object.keys(session);
-
-	const users = {};
-
-	tokens.forEach((token) => {
-		const item = sessions[token];
-		const username = item?.data?.[0]?.display_name;
-
-		if (username) {
-			users[username] = [...(users[username] || []), token];
-		}
-	});
-
-	fs.writeFileSync(__dirname + '/../db/auth.json', JSON.stringify({
-		sessions,
-		users,
-	}));
-};
+require('./register-typescript');
+const { getStateDatabase } = require('../apps/server/utils/db/state');
+const { _parseUserData } = require('../apps/server/utils/auth');
 
 const checkSessions = () => {
-	const sessions = require('../db/auth.json');
-
-	const users = {};
-	let uniq = 0;
-	let emptyCount = 0;
-
-	Object.entries(sessions).forEach(([token, user]) => {
-		const username = user?.data?.[0]?.display_name;
-
-		if (username) {
-			if (!users[username]) {
-				uniq++;
-			}
-			users[username] = (users[username] || 0) + 1;
-		} else {
-			emptyCount++;
-		}
-	});
-
-	Object.entries(users)
-		.sort(([,a], [,b]) => a > b ? 1 : -1)
-		.forEach(([username, count]) => {
-			console.log(`"${username}": ${count}`);
-		});
-
-	const total = Object.keys(sessions).length;
-
-	console.log(`total: ${total}`);
-	console.log(`unique: ${uniq}`);
-	console.log(`empty: ${emptyCount}`);
+    const auth = getStateDatabase().read('auth');
+    const counts = new Map();
+    let empty = 0;
+    for (const id of Object.values(auth.sessions || {})) {
+        const user = _parseUserData(auth.authorized?.[id]);
+        if (user?.name) counts.set(user.name, (counts.get(user.name) || 0) + 1);
+        else empty++;
+    }
+    for (const [name, count] of [...counts].sort((a, b) => a[1] - b[1])) console.log(`"${name}": ${count}`);
+    console.log(`total: ${Object.keys(auth.sessions || {}).length}\nunique: ${counts.size}\nempty: ${empty}`);
 };
 
-const clearEmpty = () => {
-	const sessions = require('../db/auth.json');
-	const output = Object.entries(sessions)
-		.filter(([key, value]) => {
-			const username = Boolean(value?.data?.[0]?.display_name);
-
-			return username && key !== 'undefined' && !value.error;
-		})
-		.reduce((list, [key, value]) => ({ ...list, [key]: value }), {});
-
-	fs.writeFileSync(__dirname + '/../db/auth.json', JSON.stringify(output));
+// Rebuild derived indexes from the current account profiles and session bindings.
+const rebuildIndexes = auth => {
+    auth.accounts = {};
+    auth.nicknames = Object.fromEntries(['discord', 'twitch', 'steam', 'telegram', 'vk', 'local'].map(area => [area, {}]));
+    for (const [token, id] of Object.entries(auth.sessions || {})) {
+        const user = _parseUserData(auth.authorized?.[id]);
+        if (!user?.id || !user?.name) continue;
+        (auth.accounts[id] ||= []).push(token);
+        auth.nicknames[user.area][user.name] = id;
+    }
 };
 
 const mergeSessions = () => {
-	const sessions = require('../db/auth.json');
-
-	const _authorized = {};
-	const _sessions = {};
-
-	Object.entries(sessions).forEach(([token, value]) => {
-		try {
-			const user = _parseUserData(value);
-	
-			let authId = `${user.area}:${user.id}`;
-	
-			_sessions[token] = authId;
-			_authorized[authId] = value;
-		} catch (e) {
-			console.log('Failed:', token, value)
-		}
-	});
-
-	const output = {
-		authorized: _authorized,
-		sessions: _sessions,
-	};
-
-	fs.writeFileSync(__dirname + '/../db/auth.json', JSON.stringify(output));
+    const database = getStateDatabase();
+    const auth = database.read('auth');
+    rebuildIndexes(auth);
+    database.write('auth', auth);
 };
 
-// const fixSessionByNickName = () => {
-// 	clearEmpty();
-// }
-
-module.exports = {
-	// fixSessionByNickName,
-	checkSessions,
-	clearEmpty,
-	mergeSessions,
+const clearEmpty = () => {
+    const database = getStateDatabase();
+    const auth = database.read('auth');
+    for (const [token, id] of Object.entries(auth.sessions || {})) {
+        const user = _parseUserData(auth.authorized?.[id]);
+        if (!user?.id || !user?.name || token === 'undefined') delete auth.sessions[token];
+    }
+    const ids = new Set(Object.values(auth.sessions || {}));
+    for (const id of Object.keys(auth.authorized || {})) {
+        if (!ids.has(id)) delete auth.authorized[id];
+    }
+    rebuildIndexes(auth);
+    database.write('auth', auth);
 };
-// total: 298
-// unique: 244
-// empty: 2
+
+module.exports = { fixSessionByNickName: mergeSessions, checkSessions, clearEmpty, mergeSessions };

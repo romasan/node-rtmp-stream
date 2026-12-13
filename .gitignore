@@ -6,6 +6,7 @@ pid
 ssl-cert/
 node_modules/
 dist/
+dist-release/
 db/*
 frames/
 .cache/
@@ -19,10 +20,17 @@ _*
 *.m4a
 *.aac
 *.json
-!src/constants.json
+*.html
 !shared/ws-schema.json
 .eslintcache
 *.zip
 .idea/
 /lib/
+/target/
 tmp/
+!apps/admin/package.json
+!apps/server/package.json
+!apps/admin/tsconfig.json
+!apps/server/tsconfig.json
+!shared/constants.json
+!apps/server/config.example.json

@@ -1,0 +1,48 @@
+{
+	"stream": {
+		"bgImage": "",
+		"streamFile": "/mnt/ramdisk/output.png",
+		"rtmpHostKey": "",
+		"inputAudio": ""
+	},
+	"server": {
+		"host": "https://pixelbattles.ru",
+		"port": 8080,
+		"secure": true,
+		"origin": "https://pixelbattles.ru",
+		"originAlias": ["https://tg.pixelbattles.ru"],
+		"activityDuration": 600000,
+		"maxConnectionsWithOneIP": 2,
+		"maxSocketsWithOneIP": 50,
+		"proxyIp": true,
+		"auth": {
+			"twitch": {
+				"clientId": "",
+				"clientSecret": "",
+				"redirectUri": "https://api.pixelbattles.ru/auth/twitch/callback"
+			},
+			"twitchExtension": {
+				"secret": "",
+				"jwtSecret": "",
+				"extensionId": ""
+			},
+			"steam": {
+				"key": "",
+				"redirectUri": "https://api.pixelbattles.ru/auth/steam/callback"
+			},
+			"discord": {
+				"clientId": "",
+				"clientSecret": "",
+				"redirectUri": "https://api.pixelbattles.ru/auth/discord/callback"
+			},
+			"telegram": {
+				"token": ""
+			}
+		}
+	},
+	"adminEmail": "",
+	"finishTimeStamp": 0,
+	"finishText": "Сезон окончен, таймлапс как это было можно посмотреть (тут)[https://pixelbattles.ru/timelapse/] или (тут)[https://www.youtube.com/@Place-ru]",
+	"moderatorNicks": "TODO",
+	"moderatorIds": ""
+}

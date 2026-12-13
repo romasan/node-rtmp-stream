@@ -1,8 +1,10 @@
 const readline = require('readline');
 const fs = require('fs');
-const bansJSON = require('../db/bans.json');
+require('./register-typescript');
+const { getStateDatabase } = require('../apps/server/utils/db/state');
 
 const filterByBlocked = (input, output) => {
+	const bansJSON = { ip: {}, nick: {}, ...getStateDatabase().read('bans') };
 	const rl = readline.createInterface({
 		input: fs.createReadStream(input),
 		crlfDelay: Infinity

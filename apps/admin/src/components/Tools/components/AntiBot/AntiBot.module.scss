@@ -1,0 +1,27 @@
+@use '../../../../styles/gui';
+
+.root { @include gui.controls; padding: 2px; overflow-wrap: anywhere; }
+.intro { margin: 0 0 12px; color: var(--gui-muted); }
+.settings { background: #20252b; border: 1px solid #3d4a58; padding: 10px; border-radius: 3px; }
+.settings > label, .search { display: block; margin: 8px 0; }
+.settings select, .search input { display: block; width: 100%; margin-top: 3px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.fields input { display: block; width: 100%; }
+.muted { color: var(--gui-muted); font-size: 11px; }
+.status { display: block; padding-top: 8px; color: #a6dab3; }
+.toolbar, .tabs, .actions, .examples { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 10px 0; }
+.tabs button[aria-pressed='true'] { background: #31516f; color: #fff; }
+.error { color: #ffb0a9; border-left: 3px solid #d6685f; padding-left: 8px; }
+.timeout { display: flex; gap: 8px; align-items: center; }
+.timeout input { width: 76px; }
+.card { background: #242424; border: 1px solid var(--gui-border); border-radius: 3px; padding: 10px; margin: 10px 0; }
+.cardHeader { display: flex; gap: 6px; align-items: flex-start; justify-content: space-between; }
+.score, .high { flex-shrink: 0; padding: 2px 5px; background: #514426; color: #ffe0a0; border-radius: 3px; }
+.high { background: #592e30; color: #ffc4c4; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.tags span { padding: 2px 5px; background: #343d49; color: #c9ddf5; border-radius: 3px; }
+.card code { display: block; color: var(--gui-muted); font-size: 10px; }
+.card details { margin-top: 8px; }
+.card summary { cursor: pointer; color: var(--gui-accent); }
+.actions .danger { color: #ffc0b7; border-color: #71433c; }
+.empty { padding: 18px 0; color: var(--gui-muted); }

@@ -1,0 +1,27 @@
+@use '../../styles/gui';
+
+.root {
+	@include gui.panel;
+	position: absolute;
+	min-width: 280px;
+	min-height: 120px;
+	resize: both;
+	overflow: hidden;
+	padding-bottom: 12px;
+	max-width: calc(100vw - 20px);
+	max-height: calc(100dvh - 60px);
+	display: flex;
+	flex-direction: column;
+}
+.draggable { @include gui.header; flex-shrink: 0; }
+.heading { flex: 1; }
+.close { @include gui.headerButton; font-size: 18px; }
+.content {
+	@include gui.controls;
+	padding: 8px 10px;
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+	overflow-wrap: anywhere;
+	scrollbar-width: thin;
+}
