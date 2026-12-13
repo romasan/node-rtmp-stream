@@ -3,8 +3,37 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { siteMetadata, dateSitemap } = require('./site-metadata');
 
-function assemble({ app, admin, meta, assets, staticDir, output }) {
-    fs.rmSync(output, { recursive: true, force: true });
+function assemble(options) {
+    const appIndex = path.join(options.app, 'index.html');
+    if (!fs.existsSync(appIndex) || !fs.statSync(appIndex).isFile()) {
+        throw new Error(`Client build is missing: ${appIndex}. Run npm run build:app first.`);
+    }
+    if (!fs.existsSync(options.admin) || !fs.statSync(options.admin).isDirectory()) {
+        throw new Error(`Admin build is missing: ${options.admin}. Run npm run build:admin first.`);
+    }
+    const output = path.resolve(options.output);
+    fs.mkdirSync(path.dirname(output), { recursive: true });
+    const workspace = fs.mkdtempSync(path.join(path.dirname(output), `.${path.basename(output)}-stage-`));
+    const staged = path.join(workspace, 'next');
+    const previous = path.join(workspace, 'previous');
+    let published = false;
+    try {
+        assembleInto({ ...options, output: staged });
+        if (fs.existsSync(output)) fs.renameSync(output, previous);
+        try {
+            fs.renameSync(staged, output);
+            published = true;
+        } catch (error) {
+            if (fs.existsSync(previous)) fs.renameSync(previous, output);
+            throw error;
+        }
+    } finally {
+        // If rollback itself fails, retain the previous site for manual recovery.
+        if (published || !fs.existsSync(previous)) fs.rmSync(workspace, { recursive: true, force: true });
+    }
+}
+
+function assembleInto({ app, admin, meta, assets, staticDir, output }) {
     fs.mkdirSync(output, { recursive: true });
     fs.cpSync(admin, output, { recursive: true });
     fs.cpSync(staticDir, output, { recursive: true });
@@ -59,8 +88,13 @@ function assemble({ app, admin, meta, assets, staticDir, output }) {
 
 if (require.main === module) {
     const root = path.resolve(__dirname, '..');
-    assemble({ app: path.join(root, 'apps/app/dist'), admin: path.join(root, 'apps/admin/dist'),
-        meta: path.join(root, 'apps/app/metadata'), assets: path.join(root, 'assets'),
-        staticDir: path.join(root, 'static'), output: path.join(root, 'dist-release') });
+    try {
+        assemble({ app: path.join(root, 'apps/app/dist'), admin: path.join(root, 'apps/admin/dist'),
+            meta: path.join(root, 'apps/app/metadata'), assets: path.join(root, 'assets'),
+            staticDir: path.join(root, 'static'), output: path.join(root, 'dist-release') });
+    } catch (error) {
+        console.error(`Site assembly failed: ${error.message}`);
+        process.exitCode = 1;
+    }
 }
 module.exports = { assemble };

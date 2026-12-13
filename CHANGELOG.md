@@ -1,6 +1,10 @@
 # Changelog
 
 ## 13.12.2026
+- Validate frontend build inputs and stage site assembly before replacing dist-release, preserving the published site on failure.
+- Add build:site to assemble the website and Telegram output, and reuse it in the full build command.
+- Document Rust 1.96.1, the WASM target and Trunk 0.22.1 installation for the server build environment.
+- Switch the Telegram host to the current Rust/WASM release and document frontend builds and publishing the complete dist-release directory.
 - Store logout events and auth removal atomically in SQLite; add an idempotent logout.log migration tool and read logout history from SQLite in prepareSessions.
 - Move auth, cooldown ranges and bans to SQLite; add transactional JSON migration tools and preserve other tables when rebuilding chat.
 - Pass API redirects through Trunk to the browser and start loopback OAuth on the callback hostname so state cookies survive 127.0.0.1/localhost changes.
