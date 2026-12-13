@@ -19,6 +19,8 @@ component OutlinedText inherits Text {
 component IconButton inherits TouchArea {
     in property <image> icon;
     in property <string> label;
+    in property <string> tooltip;
+    property <bool> tooltip-ready: false;
     in property <length> icon-size;
     in property <float> hover-scale: 1;
     accessible-role: button;
@@ -27,6 +29,30 @@ component IconButton inherits TouchArea {
     width: 32px;
     height: 32px;
     mouse-cursor: pointer;
+    changed has-hover => { root.tooltip-ready = false; }
+    changed pressed => { root.tooltip-ready = false; }
+    Timer {
+        interval: 500ms;
+        running: root.has-hover && !root.pressed && root.tooltip != "" && !root.tooltip-ready;
+        triggered => { root.tooltip-ready = true; }
+    }
+    if root.has-hover && !root.pressed && root.tooltip-ready: Rectangle {
+        // Align to the button's right edge so the last tooltip stays on screen.
+        x: root.width - self.width;
+        y: root.height + 6px;
+        width: tooltip-text.preferred-width + 12px;
+        height: tooltip-text.preferred-height + 8px;
+        background: white;
+        border-width: 1px;
+        border-color: black;
+        tooltip-text := Text {
+            x: 6px; y: 4px;
+            text: root.tooltip;
+            color: black;
+            font-family: "Custom Font ttf 12h 1.0";
+            font-size: 16px;
+        }
+    }
     Image {
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
@@ -637,6 +663,7 @@ export component App inherits Window {
         if !root.telegram: IconButton {
             icon: root.authorized ? @image-url("../../../assets/logout.svg") : @image-url("../../../assets/login.svg");
             label: root.authorized ? "Выйти" : "Войти";
+            tooltip: root.authorized ? "Выход" : "Логин";
             enabled: root.connected;
             clicked => {
                 if root.authorized { root.navigate("/logout/"); }
@@ -646,6 +673,7 @@ export component App inherits Window {
         IconButton {
             icon: @image-url("../../../assets/chat.svg");
             label: "Чат";
+            tooltip: self.label;
             clicked => {
                 root.new-mention = false;
                 if root.chat-open {
@@ -662,8 +690,9 @@ export component App inherits Window {
             }
         }
         IconButton {
-            icon: @image-url("../../../assets/info.svg");
+            icon: @image-url("../../../assets/star-stroked.svg");
             label: "Рейтинг";
+            tooltip: self.label;
             clicked => {
                 if root.stats-open {
                     root.close-stats();
@@ -675,13 +704,15 @@ export component App inherits Window {
             }
         }
         if !root.telegram: IconButton {
-            icon: @image-url("../../../assets/clock.svg");
+            icon: @image-url("../../../assets/rewind.svg");
             label: root.replay ? "Игра" : "Таймлапс";
+            tooltip: self.label;
             clicked => { root.navigate(root.replay ? "game" : "timelapse/"); }
         }
         IconButton {
             icon: @image-url("../../../assets/about.svg");
             label: "FAQ";
+            tooltip: self.label;
             clicked => {
                 root.about-open = !root.about-open;
                 if root.about-open { root.raise-window(3); }
@@ -690,6 +721,7 @@ export component App inherits Window {
         if root.moderator && !root.replay: IconButton {
             icon: @image-url("../../../assets/gear.svg");
             label: "Инструменты";
+            tooltip: "admin";
             clicked => { root.navigate("/qq/"); }
         }
     }

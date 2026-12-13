@@ -1,6 +1,8 @@
 # Changelog
 
 ## 13.12.2026
+- Add delayed hover tooltips to the toolbar for login/logout, chat, rating, timelapse, FAQ and admin.
+- Balance toolbar SVG padding, prevent chat outline clipping and outline the tools gear without changing button placement or hit areas.
 - Validate frontend build inputs and stage site assembly before replacing dist-release, preserving the published site on failure.
 - Add build:site to assemble the website and Telegram output, and reuse it in the full build command.
 - Document Rust 1.96.1, the WASM target and Trunk 0.22.1 installation for the server build environment.
