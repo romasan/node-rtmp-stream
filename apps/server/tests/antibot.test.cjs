@@ -28,7 +28,8 @@ function fixture(t, options = {}) {
     class Clock extends Date { static now() { return now; } }
     const identities = new Map([['session-a', 'twitch:42'], ['session-b', 'twitch:42']]);
     const auth = { getAuthID: token => identities.get(token), checkIsAdmin: token => token === 'admin' };
-    const base = { fs, path, '../repoRoot': { repoRoot: root }, './auth': auth };
+    const state = require('./helpers/memory-state.cjs')();
+    const base = { './db/state': { getStateDatabase: () => state }, fs, path, '../repoRoot': { repoRoot: root }, './auth': auth };
     const bans = load('utils/bans.ts', base, { Date: Clock });
     const deps = { ...base, worker_threads: { Worker: options.Worker || Worker }, './bans': bans, './log': { Log() {} } };
     const api = load('utils/antibot.ts', deps, { Date: Clock });
@@ -38,7 +39,7 @@ function fixture(t, options = {}) {
             color: '#ffffff', uuid: i % 2 ? 'session-a' : 'session-b', ip: '192.0.2.1', nickname: 'Player', area: service,
         }, live);
     }
-    return { api, bans, auth, root, deps, identities, raster, now: () => now, advance: ms => { now += ms; },
+    return { api, bans, auth, root, deps, state, identities, raster, now: () => now, advance: ms => { now += ms; },
         reload: () => load('utils/antibot.ts', deps, { Date: Clock }) };
 }
 
@@ -78,7 +79,7 @@ test('permanent account and IP bans persist, while a shorter manual timeout does
     f.api.moderateAntiBotAccount(row.id, 'timeout', 1, 'admin');
     assert.equal(f.bans.getBans().account['twitch:42'], true);
     assert.equal(f.bans.getBans().ip['192.0.2.1'], true);
-    const persisted = JSON.parse(fs.readFileSync(path.join(f.root, 'db/bans.json'), 'utf8'));
+    const persisted = f.state.read('bans');
     assert.equal(persisted.account['twitch:42'], true);
     assert.equal(f.reload().getAntiBotState().audit.length, 2);
 });

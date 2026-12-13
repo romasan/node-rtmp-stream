@@ -16,6 +16,7 @@ function makeAuth() {
     exports, Buffer, Date, URL, console,
     require: (name) => {
       switch (name) {
+        case './db/state': return { getStateDatabase: () => ({ read: () => ({}), write: (name, data) => writes.push(JSON.stringify(data)) }) };
         case '../repoRoot': return { repoRoot: '/test' };
         case 'fs': return {
           existsSync: () => false,

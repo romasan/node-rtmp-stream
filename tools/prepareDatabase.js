@@ -22,13 +22,11 @@ const tables = {
 const prepareDatabase = () => {
 	const dbFile = __dirname + '/../db/db.sqlite3';
 
-	if (fs.existsSync(dbFile)) {
-		fs.unlinkSync(dbFile);
-	}
-
 	const db = new sqlite3.Database(dbFile);
+	db.serialize();
 
 	db.exec(`
+		DROP TABLE IF EXISTS chat;
 		${Object.entries(tables).map(([name, columns]) => `
 			CREATE TABLE IF NOT EXISTS ${name} (
 				${Object.entries(columns).map(([column, type]) => `${column} ${type}`).join(',')}
@@ -71,7 +69,7 @@ const prepareDatabase = () => {
 
 	rl.on('close', () => {
 		stmt.finalize(() => {
-			console.log('done');
+			db.close(() => console.log('done'));
 		});
 	});
 };

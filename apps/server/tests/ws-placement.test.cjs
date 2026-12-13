@@ -23,6 +23,7 @@ function fixture(serverOverrides = {}, validSession = true, withPlacement = fals
     return exports;
   }
   const auth = load('../utils/auth.ts', {
+    './db/state': { getStateDatabase: () => require('./helpers/memory-state.cjs')() },
     '../repoRoot': { repoRoot: '/test' },
     fs: { existsSync: () => false, createWriteStream: () => ({ write() {} }), writeFile() {}, statSync: () => ({ mtimeMs: 0 }) },
     '../helpers': { validateToken: token => Boolean(token), getPathByToken: () => '/test/session' },
@@ -39,6 +40,7 @@ function fixture(serverOverrides = {}, validSession = true, withPlacement = fals
     if (token && !knownTokens.has(token)) setAccount(token, token);
   }
   const cooldown = load('../utils/countdown.ts', {
+    './db/state': { getStateDatabase: () => require('./helpers/memory-state.cjs')() },
     '../repoRoot': { repoRoot: '/test' }, fs: { existsSync: () => false },
     '../helpers': { inRange: () => true }, './auth': auth,
   });

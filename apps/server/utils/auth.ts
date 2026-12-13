@@ -8,6 +8,7 @@ import { validateToken, getPathByToken } from '../helpers';
 import { IUsers, IParsedUser } from '../types';
 import { checkSession } from './sessions';
 import { Log } from './log';
+import { getStateDatabase } from './db/state';
 
 const {
 	adminEmail,
@@ -15,7 +16,7 @@ const {
 	moderatorIds,
 } = require('../config.json');
 
-const DBFileName = repoRoot + '/db/auth.json';
+const database = getStateDatabase();
 
 const logoutLog = fs.createWriteStream(repoRoot + '/db/logout.log', { flags : 'a' });
 
@@ -34,10 +35,7 @@ let users: IUsers = {
 };
 
 const getAllUsers = () => {
-	// TODO use database
-	if (fs.existsSync(DBFileName)) {
-		users = require(DBFileName);
-	}
+	users = database.read('auth');
 
 	if (!users.sessions) {
 		users.sessions = {};
@@ -90,11 +88,7 @@ const getAllUsers = () => {
 getAllUsers();
 
 const saveUsers = () => {
-	fs.writeFile(
-		DBFileName,
-		JSON.stringify(users),
-		() => {},
-	);
+	database.write('auth', users);
 };
 
 const MAX_ACCOUNT_TOKENS = 10;
@@ -122,7 +116,7 @@ export const authorizeUser = (token: string, data: any) => {
 		token,
 	];
 
-	// Abandoned browser sessions must not grow auth.json without bound.
+	// Abandoned browser sessions must not grow the auth tables without bound.
 	while (users.accounts[authId].length > MAX_ACCOUNT_TOKENS) {
 		const evicted = users.accounts[authId].shift() as string;
 
@@ -314,7 +308,7 @@ export const getSessionsByNick = (nick: string): string[] => {
 
 /**
  * Drops tokens whose session file has not been touched for a month.
- * Runs in a bounded batch so a large auth.json never blocks the event loop.
+ * Runs in a bounded batch so a large account list never blocks the event loop.
  */
 export const pruneAbandonedTokens = (batch = PRUNE_BATCH) => {
 	const now = Date.now();

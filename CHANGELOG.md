@@ -1,6 +1,7 @@
 # Changelog
 
 ## 13.12.2026
+- Move auth, cooldown ranges and bans to SQLite; add transactional JSON migration tools and preserve other tables when rebuilding chat.
 - Pass API redirects through Trunk to the browser and start loopback OAuth on the callback hostname so state cookies survive 127.0.0.1/localhost changes.
 - Fix VK SDK login using an access token posted to the current API and exchange Twitch authorization codes in the POST body with response validation.
 - Show the local login form without waiting for `/start` and route login from the Telegram subdomain to the shared API host.

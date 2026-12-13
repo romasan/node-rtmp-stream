@@ -1,57 +1,15 @@
-import { repoRoot } from '../repoRoot';
 /**
  * управление банами
  */
 
-import fs from 'fs';
-import { dirname } from 'path';
+import { getStateDatabase } from './db/state';
 import { getAuthID } from './auth';
 
-const DBFileName = repoRoot + '/db/bans.json';
-
-let bans: any = {
-	account: {},
-	token: {},
-	ip: {},
-	nick: {},
-	mute: {},
-};
-
-// TODO use database
-const getAllBans = () => {
-	if (!fs.existsSync(DBFileName)) {
-		fs.mkdirSync(dirname(DBFileName), { recursive: true});
-		fs.writeFileSync(DBFileName, JSON.stringify(bans));
-	} else {
-		bans = require(DBFileName);
-	}
-
-	if (!bans.token) {
-		bans.token = {};
-	}
-	if (!bans.account) bans.account = {};
-
-	if (!bans.ip) {
-		bans.ip = {};
-	}
-
-	if (!bans.nick) {
-		bans.nick = {};
-	}
-
-	if (!bans.mute) {
-		bans.mute = {};
-	}
-};
-
-getAllBans();
+const database = getStateDatabase();
+const bans: any = { account: {}, token: {}, ip: {}, nick: {}, mute: {}, ...database.read('bans') };
 
 const saveBans = () => {
-	fs.writeFileSync(
-		DBFileName,
-		JSON.stringify(bans),
-		// () => {},
-	);
+	database.write('bans', bans);
 };
 
 export const checkBan = ({ token, nick, ip, mute }: {

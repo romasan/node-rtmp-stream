@@ -1,9 +1,8 @@
-import { repoRoot } from '../repoRoot';
 /**
  * управление задержкой для выставления пикселя
  */
 
-import fs from 'fs';
+import { getStateDatabase } from './db/state';
 import { inRange } from '../helpers';
 import {
 	checkUserAuthByToken,
@@ -26,18 +25,8 @@ const expirationsList: any = {
 	],
 };
 
-let countdownRanges: any = {};
-
-const DBFileName = repoRoot + '/db/countdown.json';
-
-const preloadCountdownRanges = () => {
-	// TODO use database
-	if (fs.existsSync(DBFileName)) {
-		countdownRanges = require(DBFileName);
-	}
-};
-
-preloadCountdownRanges();
+const database = getStateDatabase();
+let countdownRanges: any = database.read('countdown');
 
 export const resetCountdownTemp = (token: string) => {
 	const _token = getAuthID(token) || token;
@@ -100,5 +89,5 @@ export const updateCountdownRanges = (ranges: any) => {
 };
 
 export const saveCountdownRanges = () => {
-	fs.writeFileSync(DBFileName, JSON.stringify(countdownRanges));
+	database.write('countdown', countdownRanges);
 };

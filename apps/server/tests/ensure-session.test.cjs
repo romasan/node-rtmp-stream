@@ -111,6 +111,7 @@ function makeLogin(sessionFiles) {
     return exports;
   }
   const auth = load('../utils/auth.ts', {
+    './db/state': { getStateDatabase: () => require('./helpers/memory-state.cjs')() },
     '../repoRoot': { repoRoot: '/test' },
     fs: f.sessionFS,
     '../helpers': f.helpers,

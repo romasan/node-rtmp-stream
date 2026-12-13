@@ -25,7 +25,7 @@ initServer(webServerHandler);
 
 setInterval(saveCanvas, 60 * 1000);
 
-// Abandoned sessions otherwise keep their tokens in auth.json forever.
+// Abandoned sessions otherwise keep their tokens in the database forever.
 const pruneTokens = () => {
     const removed = pruneAbandonedTokens();
 
