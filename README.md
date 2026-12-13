@@ -340,6 +340,18 @@ npm run build:site
 
 При обновлении только статических файлов перезапуск API и reload nginx не требуются. Для отдельного Telegram-хоста nginx использует корень всей сборки, чтобы работали `/login/`, `/logout/`, `/timelapse/` и общие ресурсы. Только главная страница берётся из `tg/index.html`.
 
+ES-модули `.mjs` (например `chat-font.mjs`, импортируемый `bridge.js`) должны отдаваться с MIME-типом `application/javascript` или `text/javascript`. Если nginx возвращает `application/octet-stream`, браузер блокирует модуль и клиент остаётся с пустым canvas. В блоке `server` Telegram-хоста настроено отдельное правило, не меняющее MIME-типы остальных ресурсов:
+
+```nginx
+location ~ \.mjs$ {
+    types { application/javascript mjs; }
+    try_files $uri =404;
+}
+```
+
+После изменения конфигурации выполните `sudo nginx -t && sudo systemctl reload nginx`.
+
+
 Для Debian 12 используется готовый статический musl-бинарник Trunk из официального релиза, проверенный по SHA-256. Собирать клиент теперь можно прямо на сервере командами выше; перед сборкой выберите установленный Node.js 24 командой `nvm use 24` (либо установите точную версию из `.nvmrc` через `nvm install`). Также можно использовать готовую ветку `gh-pages`, которую создаёт CI после push в `main`, и публиковать её содержимое в `dist-release/`. Один `git pull` исходников или сборка `build:server` не обновляют клиент.
 
 ### Локальная копия Slint (`vendor/slint-core`)
