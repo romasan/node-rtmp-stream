@@ -8,6 +8,7 @@ const libs = [
 	'drawDiffMask',
 	'checkLog',
 	'drawEpisode',
+	'episodeAnimation',
 	'filterByUUID',
 	'getDirectoriesRecursive',
 	'expand',

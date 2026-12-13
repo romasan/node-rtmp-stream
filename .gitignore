@@ -34,3 +34,5 @@ tmp/
 !apps/server/tsconfig.json
 !shared/constants.json
 !apps/server/config.example.json
+!tools/episodeAnimation.example.json
+.reanimate/

@@ -20,6 +20,7 @@
 | Авторизация | OAuth2: Twitch, Discord, Steam, Telegram, VK |
 | БД | SQLite (`db/db.sqlite3`) — чат, авторизация, журнал выходов, баны и настройки кулдауна; JSON-файлы (`db/values.json`, `db/antibot.json`) |
 | Стриминг | ffmpeg + скрипт `scripts/stream.sh` |
+| Офлайн-анимация таймлапса | Three.js + Playwright/Chromium, PNG-кадры для ffmpeg |
 | CI/CD | GitHub Actions → сборка и публикация на GitHub Pages (`gh-pages`) |
 | Процессы | pm2 (`pixelbattle`) |
 
@@ -36,8 +37,9 @@ apps/
   app/                Rust/Slint, Trunk, UI и браузерный мост
   server/             TypeScript-сервер и пример конфигурации
 assets/               Общие изображения и шрифт
+docs/                 Руководства, включая генерацию анимированного таймлапса
 shared/               Общие данные: constants.json (год и эпизод), ws-schema.json
-tools/                Существующие Node.js-утилиты
+tools/                Node.js-утилиты; episodeAnimation/ — 3D-рендер, история и таймлайн
 scripts/              Сборка сайта, dev-прокси, установка зависимостей и запуск в Windows
 vendor/slint-core/    Локальная копия `i-slint-core` с исправлением кликов по ссылке
 db/                   Локальные данные сервера (не входят в Git)
@@ -222,6 +224,7 @@ Heartbeat игры и админки использует бинарные WebSo
 - Клик по счётчику переключает количество воспроизведённых изменений (`x / y`) и время просмотра (`прошедшее / общее`, например `00:00 / 00:49`). Время рассчитывается при выбранной скорости; счётчик также переключается клавишами Enter и пробел.
 - На узких экранах счётчик переносится под кнопки воспроизведения, скорость и выбор сезона. Списки поддерживают стрелки, Home/End, Enter и Escape; пробел на элементе управления не переключает воспроизведение полотна.
 - Серверные утилиты генерации: `tools/prepareTimelapse.js`, `tools/drawEpisode.js`.
+- Офлайн-генератор анимированных PNG-кадров: `tools/episodeAnimation.js`; [настройка и запуск](docs/episode-animation.md).
 - Скрипт сохранения эпизода: `scripts/saveep.sh`.
 - Скрипт упаковки: `scripts/packTimelapse.sh` — копирует данные сезонов из `db/archive/<сезон>/timelapse/*` в `tmp/timelapse/<сезон>/` (структура как на статике) и генерирует `tmp/timelapse/index.json` со списком сезонов (`{ key, label }`). Сезоны без подготовленных `.bin` пропускаются. Результат можно скопировать в `dist/` и проверить локально:
 
@@ -256,6 +259,7 @@ python3 -m http.server 9000 --directory dist-release
 - `drawDiffMask.js` — маска различий;
 - `drawEpisode.js` — отрисовка эпизода таймлапса; в качестве фона берутся только файлы-изображения (`.jpg`/`.jpeg`/`.png`/`.webp`) из указанной директории (подпапки игнорируются); выходная директория `frames/` создаётся автоматически; при включённом флаге `debugInfo` поверх каждого кадра в левом верхнем углу выводится отладочная информация (номер кадра, номер последнего отрендеренного пикселя, номер расширения, размер полотна, сдвиг расширения); рендер распараллелен по ядрам CPU: кадры делятся на равные чанки, каждый чанк рисует отдельный процесс (`child_process.fork`), их число задаётся 4-м аргументом команды или переменной окружения `DRAW_EPISODE_WORKERS` (по умолчанию — по числу ядер); результат побайтово совпадает с последовательным рендером;
 - `prepareTimelapse.js` — подготовка таймлапса;
+- `episodeAnimation.js` — генерация анимированных кадров таймлапса; [руководство по настройке и запуску](docs/episode-animation.md);
 - `upscale.js` — апскейл полотна;
 - `expand.js` — расширение полотна;
 - `geoip.js` — геолокация по IP (maxmind);
@@ -265,7 +269,7 @@ python3 -m http.server 9000 --directory dist-release
 - `pixelSynchronization.js` — ручная обёртка графа синхронности; `analyzePixels.js` и эта обёртка через `ts-node` используют общий TypeScript-код из `apps/server/utils/antibotAnalysis.ts` и `antibotSynchronization.ts`;
 - `renderPixelReport.js` — преобразует JSON-отчёт `analyzePixels.js` в автономный HTML-файл для просмотра в браузере.
 
-Тесты утилит анализа журнала лежат в `scripts/tests/analyze-pixels.test.cjs` и запускаются вместе с `npm test`.
+Тесты утилит анализа журнала лежат в `scripts/tests/analyze-pixels.test.cjs`; тесты таймлайна, пауз и сдвигов анимированного рендера — в `scripts/tests/episode-animation.test.cjs`. Они запускаются вместе с `npm test`.
 
 Инструменты запускаются обычным `node` (`npm run tools <команда>`). Цветовые схемы подгружаются из исходника `apps/server/constants/colorSchemes.ts` через общий хелпер `tools/loadColorSchemes.js`, который регистрирует `ts-node` (`transpileOnly`) — поэтому для загрузки цветовых схем не нужна отдельная JS-сборка. Утилиты, использующие SQLite, требуют Node.js 24, как и сервер.
 

@@ -1,6 +1,13 @@
 # Changelog
 
+## 14.12.2026
+- Grow new canvas areas pixel by pixel during expansion animations while preserving existing artwork and synchronizing with the camera.
+
 ## 13.12.2026
+- Keep the timelapse camera top-down during playback instead of repeating a tilt after the intro and each expansion.
+- Move the animated timelapse generation guide from README to docs/episode-animation.md.
+- Match intro tiles to pixel size, keep the camera continuous at playback start and ramp pixel playback from single events to batches.
+- Add a configurable 3D episode frame renderer with floating tiles, camera flyovers, paused expansion reveals and PIXEL BATTLE end titles.
 - Add a Windows CMD script to install npm dependencies and fetch locked Rust dependencies.
 - Document how to enable local development authentication and reload the server configuration.
 - Add a CMD launcher for the Windows development script.

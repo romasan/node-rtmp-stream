@@ -1,0 +1,21 @@
+{
+  "duration": 120,
+  "fps": 60,
+  "width": 1920,
+  "height": 1080,
+  "intro": 8,
+  "openingDuration": 3,
+  "expansion": 3,
+  "zoom": 1.5,
+  "outro": 5,
+  "background": "tmp",
+  "backgroundColor": "#000000",
+  "output": "frames/episodeAnimation",
+  "firstFrame": null,
+  "seed": 17,
+  "year": 2026,
+  "label": null,
+  "camera": [],
+  "render": { "from": 1, "to": null, "every": 1 },
+  "overwrite": false
+}

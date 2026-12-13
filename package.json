@@ -67,11 +67,13 @@
     "husky": "^9.1.7",
     "maxmind": "^4.3.20",
     "nodemon": "^3.1.9",
+    "playwright": "1.66.0",
     "pm2": "^5.3.1",
     "postcss": "^8.4.21",
     "postcss-assets": "^6.0.0",
     "postcss-modules": "^4.3.1",
     "sass": "^1.70.0",
+    "three": "0.187.0",
     "ts-node": "^10.9.2",
     "typescript-plugin-css-modules": "^5.0.0",
     "yargs": "^17.7.2"
