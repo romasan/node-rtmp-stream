@@ -45,6 +45,7 @@ vendor/slint-core/    Локальная копия `i-slint-core` с испра
 db/                   Локальные данные сервера (не входят в Git)
 Cargo.toml            Cargo workspace
 package.json          npm workspaces и общие команды
+DESIGN.md             Визуальные правила пользовательского клиента (без админки)
 ```
 
 ---

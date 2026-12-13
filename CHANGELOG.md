@@ -1,6 +1,7 @@
 # Changelog
 
 ## 14.12.2026
+- Document the player client design system in DESIGN.md, including tokens, components and mobile behavior, excluding the admin UI.
 - Grow new canvas areas pixel by pixel during expansion animations while preserving existing artwork and synchronizing with the camera.
 
 ## 13.12.2026
