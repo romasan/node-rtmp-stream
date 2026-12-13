@@ -27,7 +27,7 @@
     <link rel="apple-touch-icon" sizes="152x152" href="/apple-touch-icon-152.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
     <meta name="theme-color" content="#d9d7ff" />
-	<base href="/app/6bc5a833856f528e/">
+	<base href="/app/8d95948a0829e349/">
 	<meta name="site-base" content="/">
 	
 <script type="module">
@@ -96,10 +96,10 @@ async function __trunkInitializer(init, source, sourceSize, initializer, initWit
 }
 
 
-import init, * as bindings from '/app/6bc5a833856f528e/pixelbattle-slint-e4b69094b8236837.js';
-import initializer from '/app/6bc5a833856f528e/initializer-d5d5d8f197dc5558.js';
+import init, * as bindings from '/app/8d95948a0829e349/pixelbattle-slint-a06c10a094584dd7.js';
+import initializer from '/app/8d95948a0829e349/initializer-d5d5d8f197dc5558.js';
 
-const wasm = await __trunkInitializer(init, '/app/6bc5a833856f528e/pixelbattle-slint-f0dcc48ce9e37ff_bg.wasm', 12014981, initializer(), true);
+const wasm = await __trunkInitializer(init, '/app/8d95948a0829e349/pixelbattle-slint-93a2fd1f80d2b271_bg.wasm', 12026032, initializer(), true);
 
 
 window.wasmBindings = bindings;
@@ -108,6 +108,7 @@ window.wasmBindings = bindings;
 dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
 
 </script>
+	
 	
 	
 	
@@ -139,6 +140,28 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
 			background-position: 0 0, 16px 16px;
 			background-size: 32px 32px;
 		}
+
+        @font-face {
+            font-family: "Pixel Chat";
+            src: url("CustomFont.ttf") format("truetype");
+        }
+
+        #native-chat-input {
+            position: fixed;
+            z-index: 2;
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            outline: none;
+            background: transparent;
+            color: black;
+            font: 700 16px "Pixel Chat", sans-serif;
+        }
+
+        #native-chat-input::placeholder { color: #625e72; opacity: 1; }
+        #native-chat-input:focus::placeholder { color: transparent; }
 
 		canvas {
 			width: 100%;
@@ -280,7 +303,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
 			return { enabled, sdk };
 		})();
 	</script>
-<link rel="modulepreload" href="/app/6bc5a833856f528e/pixelbattle-slint-e4b69094b8236837.js" crossorigin="anonymous" integrity="sha384-1CgxSTg3zVpK6UZAEJ4pvwhL0WmeUGvmUVn6Gsu59CNUCWmneqgyik9fSWSmdkk2"><link rel="modulepreload" href="/app/6bc5a833856f528e/initializer-d5d5d8f197dc5558.js" crossorigin="anonymous" integrity="sha384-1Y62FADsIaJKGfDRJfb0oQnXlaYgBleGBjHDxDailxYHNLonqVRnMgkloCNwyVRJ"><link rel="preload" href="/app/6bc5a833856f528e/pixelbattle-slint-f0dcc48ce9e37ff_bg.wasm" crossorigin="anonymous" integrity="sha384-sm7k+oYZOROUGyHhKsvmsjlbsbIqF7rSQJlDJPSDOflektJdc/Gjm9pmLSupFq0x" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/app/8d95948a0829e349/pixelbattle-slint-a06c10a094584dd7.js" crossorigin="anonymous" integrity="sha384-nTOIiWmLez1eLfOt0QPkg9bFY92Coce/6HmMCs5Q/Z5AWPKBA7CFtDUT6rQxB5ME"><link rel="modulepreload" href="/app/8d95948a0829e349/initializer-d5d5d8f197dc5558.js" crossorigin="anonymous" integrity="sha384-1Y62FADsIaJKGfDRJfb0oQnXlaYgBleGBjHDxDailxYHNLonqVRnMgkloCNwyVRJ"><link rel="preload" href="/app/8d95948a0829e349/pixelbattle-slint-93a2fd1f80d2b271_bg.wasm" crossorigin="anonymous" integrity="sha384-c+24lqZq04vUNb1b0Q2qhOaelV5QU0RJaX7BDOdOutYPHCrltjy8CnK+g0sRtkX3" as="fetch" type="application/wasm"></head>
 
 <body>
 	<noscript>
