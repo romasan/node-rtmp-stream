@@ -80,3 +80,66 @@ test('publishes route-specific SEO content and consistent canonical URLs from re
     assert.match(source, /https:\/\/pixelbattles\.ru\//);
   }
 });
+
+function existingSiteFixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pixel-safe-assemble-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const options = Object.fromEntries(['app', 'admin', 'meta', 'assets', 'staticDir', 'output'].map(name => [name, path.join(root, name)]));
+  for (const directory of Object.values(options)) fs.mkdirSync(directory);
+  const put = (filename, content) => { fs.mkdirSync(path.dirname(filename), { recursive: true }); fs.writeFileSync(filename, content); };
+  put(path.join(options.app, 'index.html'), '<html><head><title>New</title><base href="/"></head><body><script src="/app.js"></script></body></html>');
+  put(path.join(options.app, 'app.js'), 'new client');
+  put(path.join(options.admin, 'qq/index.html'), 'admin');
+  for (const route of ['', 'tg', 'timelapse']) put(path.join(options.meta, route, 'index.html'), '<title>New</title>');
+  put(path.join(options.output, 'tg/index.html'), 'working Telegram');
+  put(path.join(options.output, 'old.js'), 'working client');
+  return { root, options };
+}
+
+function assertOldSite(options) {
+  assert.equal(fs.readFileSync(path.join(options.output, 'tg/index.html'), 'utf8'), 'working Telegram');
+  assert.equal(fs.readFileSync(path.join(options.output, 'old.js'), 'utf8'), 'working client');
+}
+
+test('missing client build gives an actionable error and preserves the published site', t => {
+  const { root, options } = existingSiteFixture(t);
+  fs.unlinkSync(path.join(options.app, 'index.html'));
+  assert.throws(() => assemble(options), /npm run build:app/);
+  assertOldSite(options);
+  assert.equal(fs.readdirSync(root).length, 6);
+});
+
+test('missing admin build preserves the published site and names the required command', t => {
+  const { options } = existingSiteFixture(t);
+  fs.rmSync(options.admin, { recursive: true });
+  assert.throws(() => assemble(options), /npm run build:admin/);
+  assertOldSite(options);
+});
+
+test('a late template error preserves the published site and cleans staging files', t => {
+  const { root, options } = existingSiteFixture(t);
+  fs.unlinkSync(path.join(options.meta, 'timelapse/index.html'));
+  assert.throws(() => assemble(options), /ENOENT/);
+  assertOldSite(options);
+  assert.equal(fs.readdirSync(root).length, 6);
+});
+
+test('a completed assembly replaces the previous site and cleans temporary directories', t => {
+  const { root, options } = existingSiteFixture(t);
+  assemble(options);
+  assert.match(fs.readFileSync(path.join(options.output, 'tg/index.html'), 'utf8'), /<title>New<\/title>/);
+  assert.equal(fs.existsSync(path.join(options.output, 'old.js')), false);
+  assert.equal(fs.readdirSync(root).length, 6);
+});
+
+test('a publish error restores the old site after it has been moved aside', t => {
+  const { root, options } = existingSiteFixture(t);
+  const rename = fs.renameSync;
+  t.mock.method(fs, 'renameSync', (from, to) => {
+    if (path.basename(from) === 'next' && to === options.output) throw new Error('Publish failed');
+    return rename(from, to);
+  });
+  assert.throws(() => assemble(options), /Publish failed/);
+  assertOldSite(options);
+  assert.equal(fs.readdirSync(root).length, 6);
+});
