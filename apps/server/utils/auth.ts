@@ -1,4 +1,3 @@
-import { repoRoot } from '../repoRoot';
 /**
  * управление авторизированными пользователми
  */
@@ -17,8 +16,6 @@ const {
 } = require('../config.json');
 
 const database = getStateDatabase();
-
-const logoutLog = fs.createWriteStream(repoRoot + '/db/logout.log', { flags : 'a' });
 
 let users: IUsers = {
 	sessions: {},
@@ -252,13 +249,6 @@ export const removeUser = (token: string) => {
 
 	const data: IParsedUser | null = _parseUserData(user);
 
-	logoutLog.write([
-		Date.now(),
-		token,
-		user?._authType,
-		data?.name,
-	].join(';') + '\n');
-
 	const authId = users.sessions[token];
 
 	delete users.sessions[token];
@@ -280,7 +270,12 @@ export const removeUser = (token: string) => {
 		}
 	}
 
-	saveUsers();
+	database.saveLogout(users, {
+		time: Date.now(),
+		token,
+		area: user?._authType || '',
+		name: data?.name || '',
+	});
 };
 
 export const getAuthID = (token: string) => {

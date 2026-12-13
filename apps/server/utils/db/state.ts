@@ -6,6 +6,7 @@ import { repoRoot } from '../../repoRoot';
 // Keep synchronous auth/ban checks and commit writes before returning to callers.
 const { DatabaseSync } = require('node:sqlite');
 export type StateName = 'auth' | 'countdown' | 'bans';
+export type LogoutEvent = { time: number; token: string; area: string; name: string };
 type Row = { section: string; key: string; value: string };
 const tables = { auth: 'auth_entries', countdown: 'countdown_ranges', bans: 'bans' };
 
@@ -23,6 +24,10 @@ export class StateDatabase {
             )`);
         }
         this.database.exec('CREATE TABLE IF NOT EXISTS json_migrations (name TEXT PRIMARY KEY)');
+        this.database.exec(`CREATE TABLE IF NOT EXISTS logout_events (
+            id INTEGER PRIMARY KEY, time INTEGER NOT NULL, token TEXT NOT NULL,
+            area TEXT NOT NULL, name TEXT NOT NULL
+        )`);
     }
 
     private rows(name: StateName): Row[] {
@@ -96,6 +101,35 @@ export class StateDatabase {
                 this.database.prepare('INSERT INTO json_migrations (name) VALUES (?)').run(name);
                 imported.push(name);
             }
+        });
+        return imported;
+    }
+
+    // Commit the audit event and removal of the session together.
+    saveLogout(auth: any, event: LogoutEvent) {
+        const rows = this.entries('auth', auth);
+        this.transaction(() => {
+            this.replace('auth', rows);
+            this.database.prepare('INSERT INTO logout_events (time, token, area, name) VALUES (?, ?, ?, ?)')
+                .run(event.time, event.token, event.area, event.name);
+        });
+    }
+
+    getLogoutTokens(): string[] {
+        return this.database.prepare('SELECT DISTINCT token FROM logout_events').all()
+            .map((row: { token: string }) => row.token);
+    }
+
+    migrateLogoutLog(events: LogoutEvent[]): number {
+        let imported = 0;
+        this.transaction(() => {
+            if (this.database.prepare('SELECT name FROM json_migrations WHERE name = ?').get('logout_log')) return;
+            const insert = this.database.prepare('INSERT INTO logout_events (time, token, area, name) VALUES (?, ?, ?, ?)');
+            for (const event of events) {
+                insert.run(event.time, event.token, event.area, event.name);
+                imported++;
+            }
+            this.database.prepare('INSERT INTO json_migrations (name) VALUES (?)').run('logout_log');
         });
         return imported;
     }

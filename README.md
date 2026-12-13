@@ -18,7 +18,7 @@
 | Админка | React 18, TypeScript, SCSS Modules, Parcel 2 |
 | Сервер | Node.js, TypeScript, ts-node, WebSocket (`ws`), `node-canvas`, sqlite3, встроенный `node:sqlite` |
 | Авторизация | OAuth2: Twitch, Discord, Steam, Telegram, VK |
-| БД | SQLite (`db/db.sqlite3`) — чат, авторизация, баны и настройки кулдауна; JSON-файлы (`db/values.json`, `db/antibot.json`) |
+| БД | SQLite (`db/db.sqlite3`) — чат, авторизация, журнал выходов, баны и настройки кулдауна; JSON-файлы (`db/values.json`, `db/antibot.json`) |
 | Стриминг | ffmpeg + скрипт `scripts/stream.sh` |
 | CI/CD | GitHub Actions → сборка и публикация на GitHub Pages (`gh-pages`) |
 | Процессы | pm2 (`pixelbattle`) |
@@ -115,7 +115,7 @@ Heartbeat игры и админки использует бинарные WebSo
 - VK ID SDK передаёт полученный `access_token` формой POST на `/auth/vk` текущего API-хоста, сервер проверяет профиль через `oauth2/user_info`. Токен не попадает в URL. Старый callback с `?token=<id_token>` продолжает проверяться через `oauth2/public_info`. `redirectUrl` виджета — корень текущего origin; для локального входа этот адрес (например, `http://localhost:1234/`) должен быть разрешён в настройках приложения VK ID.
 - После успешного входа пользователь привязывается к `token` (сессии), получает ник и «area» (площадку/провайдера). Если у браузера ещё нет живой сессии (например, страницу входа открыли напрямую), сервер выдаёт её в момент входа (`ensureSession`), поэтому привязывается только токен, выданный сервером. На одну учётку хранится не больше 10 токенов, самые старые вытесняются. Заброшенные токены (файл сессии не менялся 30 дней или пропал) периодически удаляются из таблицы SQLite `auth_entries` функцией `pruneAbandonedTokens`.
 - При `localAuth: true` страница `/login/?local` сразу показывает форму входа: предварительный запрос `/start` не требуется. Страница входа использует тот же API-хост, что и игра, в том числе на `www.pixelbattles.ru` и `tg.pixelbattles.ru`.
-- Выход — `apps/server/api/logout.ts` (удаляет куку и пользователя). Обрабатывается только `POST`: `GET` возвращает `405`, чтобы обычная ссылка или навигация не могли завершить сессию.
+- Выход — `apps/server/api/logout.ts` (удаляет куку и пользователя). Событие выхода и удаление авторизации сохраняются одной транзакцией в SQLite; журнал хранится в `logout_events` (время, токен, провайдер, ник). Обрабатывается только `POST`: `GET` возвращает `405`, чтобы обычная ссылка или навигация не могли завершить сессию.
 - Telegram Mini App (`apps/app/web/bridge.js`) использует встроенный `Telegram.WebApp` и отдельную авторизацию.
 
 ### 5. Чат
@@ -243,7 +243,8 @@ python3 -m http.server 9000 --directory dist-release
 
 - `prepareDatabase.js` — пересоздание таблицы чата из `db/messages.log`; остальные таблицы SQLite сохраняются;
 - `migrateJsonToDatabase.js` — перенос авторизации, настроек кулдауна и банов из JSON в SQLite одной транзакцией; `migrateAuthToDatabase.js`, `migrateCountdownToDatabase.js`, `migrateBansToDatabase.js` — отдельные миграции;
-- `prepareSessions.js` — подготовка сессий;
+- `migrateLogoutToDatabase.js` — перенос журнала `db/logout.log` в SQLite;
+- `prepareSessions.js` — подсчёт уникальных токенов из текущих сессий и журнала выходов в SQLite;
 - `recover.js` — восстановление;
 - `restorePixels.js` — восстановление пикселей;
 - `drawDiffMask.js` — маска различий;
@@ -337,7 +338,7 @@ Slint 1.16 не распознаёт клик по ссылке в чате, е�
 
 | Файл | Назначение |
 |---|---|
-| `db/db.sqlite3` | SQLite: `chat` (id, time, name, area, token, text), `auth_entries`, `countdown_ranges`, `bans`, `json_migrations` |
+| `db/db.sqlite3` | SQLite: `chat` (id, time, name, area, token, text), `auth_entries`, `countdown_ranges`, `bans`, `logout_events`, `json_migrations` |
 | `db/antibot.json` | Настройки антибота, последние 200 действий, исключения и отметки обработанных доказательств |
 | `db/values.json` | Серверные значения: `paused`, `cooldown` и др. |
 | `db/` (прочие) | Сессии, статистика, пиксельные снапшоты |
@@ -365,3 +366,18 @@ npm run tools migrateJsonToDatabase /backup/db /srv/pixelbattle/db/db.sqlite3
 ```
 
 Общая миграция требует все три файла; если есть только часть файлов, используйте отдельные команды. Все входные файлы проверяются до записи. Ошибка формата, отсутствующий файл или непустая целевая таблица без отметки миграции прерывают перенос; записи общей миграции откатываются целиком. Источники сохраняются. Таблица `json_migrations` отмечает перенесённые файлы: повторный запуск пропускает их, поэтому удалённые сессии и снятые баны не восстанавливаются. Чат и остальные данные SQLite не меняются. После переноса сервер и утилиты `prepareSessions`, `fixSessionByNickName`, `filterByBlocked` работают с SQLite; прежние JSON можно хранить как резервные копии.
+
+
+### Миграция журнала выходов
+
+Новые выходы сохраняются в таблицу `logout_events` файла `db/db.sqlite3`: `id`, `time` (Unix-время в миллисекундах), `token`, `area`, `name`. Сервер больше не создаёт и не дополняет `db/logout.log`; утилита `prepareSessions` читает историю выходов из SQLite.
+
+Для переноса старого журнала остановите сервер и выполните:
+
+```bash
+npm run tools migrateLogoutToDatabase
+# Необязательные аргументы: директория с logout.log и путь к SQLite
+npm run tools migrateLogoutToDatabase /backup/db /srv/pixelbattle/db/db.sqlite3
+```
+
+Команда отдельно переносит `logout.log`; `migrateJsonToDatabase` по-прежнему переносит только три JSON-файла. Формат строки журнала: `time;token;area;name`. Пустые строки пропускаются, `CRLF` поддерживается, точки с запятой в нике сохраняются. Отсутствующий файл или некорректная строка прерывают перенос до записи с указанием номера ошибочной строки. Все события и отметка `logout_log` в `json_migrations` записываются одной транзакцией. Уже существующие события SQLite сохраняются, одинаковые строки исходного журнала переносятся как отдельные события. Повторный запуск пропускает уже перенесённый журнал, включая пустой. Исходный файл сохраняется.

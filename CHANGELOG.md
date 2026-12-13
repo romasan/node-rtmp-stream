@@ -1,6 +1,7 @@
 # Changelog
 
 ## 13.12.2026
+- Store logout events and auth removal atomically in SQLite; add an idempotent logout.log migration tool and read logout history from SQLite in prepareSessions.
 - Move auth, cooldown ranges and bans to SQLite; add transactional JSON migration tools and preserve other tables when rebuilding chat.
 - Pass API redirects through Trunk to the browser and start loopback OAuth on the callback hostname so state cookies survive 127.0.0.1/localhost changes.
 - Fix VK SDK login using an access token posted to the current API and exchange Twitch authorization codes in the POST body with response validation.

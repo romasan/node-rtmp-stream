@@ -25,6 +25,7 @@ const libs = [
 	'migrateAuthToDatabase',
 	'migrateCountdownToDatabase',
 	'migrateBansToDatabase',
+	'migrateLogoutToDatabase',
 	'filterByBlocked',
 	'prepareSessions',
 	'geoip',

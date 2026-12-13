@@ -98,6 +98,18 @@ test('auth, bans and countdown load SQLite at startup and persist logout, expiry
     const auth = load('../utils/auth.ts', authDeps);
     assert.equal(auth.getAuthID('token-a'), 'local:42');
     auth.removeUser('token-a');
+    assert.deepEqual(db.getLogoutTokens(), ['token-a']);
+    auth.removeUser('token-a');
+    const { DatabaseSync } = require('node:sqlite');
+    const audit = new DatabaseSync(f.filename);
+    try {
+        const event = audit.prepare('SELECT time, token, area, name FROM logout_events').get();
+        assert.equal(event.token, 'token-a');
+        assert.equal(event.area, 'local');
+        assert.equal(event.name, 'Player');
+        assert.ok(Number.isSafeInteger(event.time));
+        assert.equal(audit.prepare('SELECT count(*) AS count FROM logout_events').get().count, 1);
+    } finally { audit.close(); }
     const reloadedAuth = load('../utils/auth.ts', authDeps);
     assert.equal(reloadedAuth.getAuthID('token-a'), undefined);
     assert.equal(reloadedAuth.getAuthID('token-b'), 'local:42');
@@ -145,6 +157,9 @@ test('rebuilding chat from the log preserves migrated auth, countdown, bans and 
     writeSources(directory);
     const filename = path.join(directory, 'db.sqlite3');
     migrate(['auth', 'countdown', 'bans'], directory, filename);
+    const state = new StateDatabase(filename);
+    state.migrateLogoutLog([{ time: 1, token: 'old', area: 'local', name: 'Old' }]);
+    state.close();
     fs.writeFileSync(path.join(directory, 'messages.log'), '123;Player;local;token;old-id;hello\n');
     const module = { exports: {} };
     await new Promise((resolve, reject) => {
@@ -158,9 +173,10 @@ test('rebuilding chat from the log preserves migrated auth, countdown, bans and 
     const db = new DatabaseSync(filename);
     try {
         assert.equal(db.prepare('SELECT text FROM chat').get().text, 'hello');
-        assert.equal(db.prepare('SELECT count(*) AS count FROM json_migrations').get().count, 3);
+        assert.equal(db.prepare('SELECT count(*) AS count FROM json_migrations').get().count, 4);
         assert.equal(db.prepare('SELECT count(*) AS count FROM auth_entries').get().count, 5);
         assert.equal(db.prepare('SELECT count(*) AS count FROM countdown_ranges').get().count, 2);
         assert.equal(db.prepare('SELECT count(*) AS count FROM bans').get().count, 4);
+        assert.equal(db.prepare('SELECT count(*) AS count FROM logout_events').get().count, 1);
     } finally { db.close(); }
 });
