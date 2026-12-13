@@ -7,7 +7,7 @@ import { SeasonOption } from "season-picker.slint";
 import { AboutContent } from "about.slint";
 
 import "../../../assets/fonts/CustomFont.ttf";
-import { ChatContent, ChatDay, PlatformIcon, PlayerRow, PlayerWindow, StatisticsContent } from "player-windows.slint";
+import { ChatContent, ChatEditorState, ChatDay, PlatformIcon, PlayerRow, PlayerWindow, StatisticsContent } from "player-windows.slint";
 
 component OutlinedText inherits Text {
     color: black;
@@ -355,6 +355,15 @@ export component App inherits Window {
     callback show-chat();
     callback hide-chat();
     callback chat-link(string);
+    callback native-chat-input(ChatEditorState);
+    function window-rank(id: int) -> int {
+        return root.window-order[3] == id ? 3 : root.window-order[2] == id ? 2
+            : root.window-order[1] == id ? 1 : 0;
+    }
+    // HTML controls sit above the canvas: use them only while chat is in front.
+    property <bool> native-chat-editor: root.telegram && root.authorized && root.chat-open && root.panel == 0
+        && (!root.stats-open || root.window-rank(0) < root.window-rank(1))
+        && (!root.about-open || root.window-rank(3) < root.window-rank(1));
     callback show-stats();
     callback hide-stats();
     in-out property <string> editor-slot;
@@ -1052,6 +1061,8 @@ export component App inherits Window {
                 root.chat-top = root.window-y(root.chat-y + dy, self.height);
             }
             ChatContent {
+                native-editor: root.native-chat-editor;
+                native-input(state) => { root.native-chat-input(state); }
                 mobile: root.mobile;
                 scroll-position <=> root.chat-scroll;
                 days: root.chat-days;

@@ -1,4 +1,5 @@
 import { createChatFontLoader } from './chat-font.mjs';
+import { createNativeChatInput } from './native-chat-input.mjs';
 
 const canvas = document.querySelector('#canvas');
 const hostname = location.hostname;
@@ -26,6 +27,7 @@ let telegramSdk;
 let palette = {};
 let initialized = false;
 let replay;
+let nativeChatInput;
 
 const route = document.documentElement.dataset.client;
 const siteBase = document.documentElement.dataset.siteBase || '/';
@@ -72,6 +74,12 @@ export function position_native_season_picker(left, top, width, height, visible)
     replay?.positionSeasonPicker(left, top, width, height, visible);
 }
 
+export function sync_native_chat_input(left, top, width, height, text, visible) {
+    nativeChatInput?.sync(left, top, width, height, text, visible);
+}
+
+export function hide_native_chat_input() { nativeChatInput?.hide(); }
+
 export function set_field_cursor(cursor) {
     if (cursor) canvas.dataset.fieldCursor = cursor;
     else delete canvas.dataset.fieldCursor;
@@ -90,6 +98,7 @@ function fail(error) {
     cancel_stats();
     cancel_pixel_inspection();
     replay?.removeSeasonPicker();
+    nativeChatInput?.remove();
     cancel_pixel_placement();
     socket?.close();
     canvas.hidden = true;
@@ -660,6 +669,7 @@ export async function boot(init, Client, paletteResponse, telegramStartup) {
         const isTelegram = telegramStartup.enabled;
         alignCanvasResizeMeasurements();
         client = new Client(isTelegram, isReplay, local);
+        if (isTelegram) nativeChatInput = createNativeChatInput(document, canvas, client);
         const mobile = isTelegram
             || window.matchMedia('(pointer: coarse)').matches;
         client.set_layout(mobile, `Пиксель батл ${config.year} ${config.episode}`);

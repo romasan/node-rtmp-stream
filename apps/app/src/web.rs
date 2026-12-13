@@ -81,6 +81,8 @@ extern "C" {
     fn save_color(slot: &str, color: &str);
     fn delete_color(slot: &str);
     fn open_chat();
+    fn sync_native_chat_input(left: f32, top: f32, width: f32, height: f32, text: &str, visible: bool);
+    fn hide_native_chat_input();
     fn stats();
     fn cancel_stats();
     fn post_message(text: &str);
@@ -151,7 +153,14 @@ impl Client {
         ui.on_navigate(|path| navigate(path.as_str()));
         ui.on_finish_link(|url| open_finish_link(url.as_str()));
         ui.on_show_chat(open_chat);
-        ui.on_hide_chat(forget_message_submission);
+        ui.on_hide_chat(|| {
+            forget_message_submission();
+            hide_native_chat_input();
+        });
+        ui.on_native_chat_input(|state| {
+            sync_native_chat_input(state.left, state.top, state.width, state.height,
+                state.text.as_str(), state.visible);
+        });
         ui.on_chat_link(|url| open_chat_link(url.as_str()));
         ui.on_show_stats(stats);
         ui.on_hide_stats(cancel_stats);
@@ -439,6 +448,18 @@ impl Client {
         self.ui.set_online_players(to_rows(stats.online_list));
         self.ui.set_stats("".into());
         true
+    }
+
+    pub fn edit_chat_draft(&self, text: &str) {
+        if self.ui.get_authorized() && self.ui.get_chat_open() {
+            self.ui.set_chat_draft(text.into());
+        }
+    }
+
+    pub fn submit_chat_draft(&self) {
+        if self.ui.get_authorized() && self.ui.get_chat_open() {
+            self.ui.invoke_send_message(self.ui.get_chat_draft());
+        }
     }
 
     pub fn chat_result(&self, submitted: &str, error: &str) {

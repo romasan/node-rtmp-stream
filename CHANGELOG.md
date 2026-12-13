@@ -1,6 +1,7 @@
 # Changelog
 
 ## 13.12.2026
+- Use a directly tappable HTML chat input in Telegram Mini Apps to open the mobile keyboard while sharing Slint draft and send state.
 - Add delayed hover tooltips to the toolbar for login/logout, chat, rating, timelapse, FAQ and admin.
 - Balance toolbar SVG padding, prevent chat outline clipping and outline the tools gear without changing button placement or hit areas.
 - Serve .mjs as JavaScript on the Telegram nginx host so the Rust client bridge can load instead of leaving a blank canvas.

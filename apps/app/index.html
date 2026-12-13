@@ -10,6 +10,7 @@
 	<link data-trunk rel="rust" href="Cargo.toml" data-wasm-opt="z" data-initializer="web/initializer.js">
 	<link data-trunk rel="copy-file" href="web/bridge.js">
 	<link data-trunk rel="copy-file" href="web/chat-font.mjs">
+	<link data-trunk rel="copy-file" href="web/native-chat-input.mjs">
 	<link data-trunk rel="copy-file" href="../../assets/fonts/NotoSansJP.ttf">
 	<link data-trunk rel="copy-file" href="../../assets/fonts/NotoColorEmoji.ttf">
 	<link data-trunk rel="copy-file" href="web/timelapse.js">
@@ -39,6 +40,28 @@
 			background-position: 0 0, 16px 16px;
 			background-size: 32px 32px;
 		}
+
+        @font-face {
+            font-family: "Pixel Chat";
+            src: url("CustomFont.ttf") format("truetype");
+        }
+
+        #native-chat-input {
+            position: fixed;
+            z-index: 2;
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            outline: none;
+            background: transparent;
+            color: black;
+            font: 700 16px "Pixel Chat", sans-serif;
+        }
+
+        #native-chat-input::placeholder { color: #625e72; opacity: 1; }
+        #native-chat-input:focus::placeholder { color: transparent; }
 
 		canvas {
 			width: 100%;

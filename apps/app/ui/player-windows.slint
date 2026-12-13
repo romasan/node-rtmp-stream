@@ -140,7 +140,28 @@ export component PlayerWindow inherits SkinFrame {
     }
 }
 
+export struct ChatEditorState {
+    left: length,
+    top: length,
+    width: length,
+    height: length,
+    text: string,
+    visible: bool,
+}
+
 export component ChatContent inherits Rectangle {
+    in property <bool> native-editor;
+    callback native-input(ChatEditorState);
+    property <ChatEditorState> editor-state: {
+        left: editor-clip.absolute-position.x,
+        top: editor-clip.absolute-position.y,
+        width: editor-clip.width,
+        height: editor-clip.height,
+        text: root.draft,
+        visible: root.native-editor && root.authorized,
+    };
+    init => { root.native-input(root.editor-state); }
+    changed editor-state => { root.native-input(root.editor-state); }
     in property <bool> mobile;
     in-out property <length> scroll-position <=> scroll.viewport-y;
     in property <[ChatDay]> days;
@@ -257,12 +278,12 @@ export component ChatContent inherits Rectangle {
             color: #625e72;
             vertical-alignment: center;
             overflow: elide;
-            visible: root.draft == "" && !editor.has-focus;
+            visible: !root.native-editor && root.draft == "" && !editor.has-focus;
             font-family: root.chat-font;
             font-size: 16px;
             font-weight: 700;
         }
-        Rectangle {
+        editor-clip := Rectangle {
             x: 6px; y: 5px;
             width: parent.width - 40px; height: parent.height - 10px;
             clip: true;
@@ -272,7 +293,8 @@ export component ChatContent inherits Rectangle {
                 width: max(parent.width - self.text-cursor-width, self.preferred-width);
                 height: 100%;
                 text <=> root.draft;
-                enabled: root.authorized;
+                enabled: root.authorized && !root.native-editor;
+                visible: !root.native-editor;
                 color: black;
                 font-family: root.chat-font;
                 font-size: 16px;
