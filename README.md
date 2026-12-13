@@ -38,7 +38,7 @@ apps/
 assets/               Общие изображения и шрифт
 shared/               Общие данные: constants.json (год и эпизод), ws-schema.json
 tools/                Существующие Node.js-утилиты
-scripts/              Сборка сайта, dev-прокси и эксплуатационные скрипты
+scripts/              Сборка сайта, dev-прокси, установка зависимостей и запуск в Windows
 vendor/slint-core/    Локальная копия `i-slint-core` с исправлением кликов по ссылке
 db/                   Локальные данные сервера (не входят в Git)
 Cargo.toml            Cargo workspace
@@ -118,7 +118,7 @@ Heartbeat игры и админки использует бинарные WebSo
 - В dev-прокси Trunk для `/__api/` включён `no_redirect: true`: редиректы OAuth и `Set-Cookie` передаются браузеру. Без этого Trunk сам обращается к провайдеру и страница входа может зависать. Если локальный вход Twitch, Discord или Steam начинается на `127.0.0.1`/`::1`, а callback настроен на `localhost` (или наоборот), сервер сначала переводит браузер на хост callback и только там выдаёт `state`-куку. После изменения `apps/app/Trunk.toml` перезапустите `trunk serve` / `npm run dev`.
 - VK ID SDK передаёт полученный `access_token` формой POST на `/auth/vk` текущего API-хоста, сервер проверяет профиль через `oauth2/user_info`. Токен не попадает в URL. Старый callback с `?token=<id_token>` продолжает проверяться через `oauth2/public_info`. `redirectUrl` виджета — корень текущего origin; для локального входа этот адрес (например, `http://localhost:1234/`) должен быть разрешён в настройках приложения VK ID.
 - После успешного входа пользователь привязывается к `token` (сессии), получает ник и «area» (площадку/провайдера). Если у браузера ещё нет живой сессии (например, страницу входа открыли напрямую), сервер выдаёт её в момент входа (`ensureSession`), поэтому привязывается только токен, выданный сервером. На одну учётку хранится не больше 10 токенов, самые старые вытесняются. Заброшенные токены (файл сессии не менялся 30 дней или пропал) периодически удаляются из таблицы SQLite `auth_entries` функцией `pruneAbandonedTokens`.
-- При `localAuth: true` страница `/login/?local` сразу показывает форму входа: предварительный запрос `/start` не требуется. Страница входа использует тот же API-хост, что и игра, в том числе на `www.pixelbattles.ru` и `tg.pixelbattles.ru`.
+- Для входа через `/login/?local` добавьте `"localAuth": true` в корень локального `apps/server/config.json` и перезапустите сервер. Форма открывается без предварительного запроса `/start` и использует тот же API-хост, что и игра, в том числе на `www.pixelbattles.ru` и `tg.pixelbattles.ru`.
 - Выход — `apps/server/api/logout.ts` (удаляет куку и пользователя). Событие выхода и удаление авторизации сохраняются одной транзакцией в SQLite; журнал хранится в `logout_events` (время, токен, провайдер, ник). Обрабатывается только `POST`: `GET` возвращает `405`, чтобы обычная ссылка или навигация не могли завершить сессию.
 - Telegram Mini App (`apps/app/web/bridge.js`) использует встроенный `Telegram.WebApp` и отдельную авторизацию.
 
@@ -319,6 +319,23 @@ npm run build         # приложения и собранный сайт в d
 npm run check         # TypeScript, native Rust и wasm32
 npm test              # JS- и Rust-тесты
 ```
+
+В Windows установите зависимости проекта, затем запустите его из корня репозитория:
+
+```bat
+.\scripts\install-deps.cmd
+.\scripts\dev-windows.cmd
+```
+
+Скрипт `install-deps.cmd` устанавливает npm-зависимости через `npm ci` и загружает Rust-зависимости через `cargo fetch --locked`. Для установки нужны Node.js, npm и Rust с Cargo. Для запуска также нужны Git for Windows и Trunk.
+
+Файл `dev-windows.cmd` также можно открыть двойным щелчком в Проводнике. Он вызывает тот же PowerShell-скрипт, который можно запустить напрямую:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\dev-windows.ps1
+```
+
+Скрипт добавляет в `PATH` Rust из `%USERPROFILE%\.cargo\bin` и локальные инструменты из `%LOCALAPPDATA%\PixelBattle`, выбирает Git Bash для npm и запускает `npm run dev` в текущем терминале. Trunk и инструменты MinGW также можно установить в каталоги, которые уже есть в `PATH`. Логи клиента, сервера и админки выводятся в терминал. Для остановки нажмите `Ctrl+C`.
 
 Отдельные production-сборки: `npm run build:app`, `npm run build:admin`, `npm run build:server`. Тесты сервера, Slint и админки можно запускать отдельно: `npm run test:server`, `npm run test:app` и `node --test scripts/tests/*.test.cjs` (входят в `npm test`). TypeScript админки проверяется через `npm run check`. Для Slint также доступны `trunk serve` и `trunk build --release` из `apps/app/`. Единый адрес для игры, админки и страниц входа/выхода — `http://localhost:1234/`. Прокси направляет игру в Trunk на порту 1420, админку и страницы авторизации в Parcel на порту 1235, API и WebSocket — на `127.0.0.1:8080`. Для переходов после авторизации установите в локальном `apps/server/config.json` значения `server.host` и `server.origin` в `http://localhost:1234`. Для открытия Slint напрямую добавьте в `server.originAlias` точный origin из адресной строки, например `http://localhost:1420`, `http://127.0.0.1:1420` или `http://[::1]:1420`. Для браузера это разные origin; разрешение `localhost` не разрешает `127.0.0.1`. То же правило применяется к порту 1234 при открытии игры через общий dev-прокси. При локальном запуске по HTTP установите `server.secure: false`: иначе cookie сессии получает флаг `Secure`, который Safari может отклонить на HTTP, и WebSocket будет постоянно переподключаться. Для HTTPS в production используйте `server.secure: true`. При циклическом переподключении смотрите в консоли браузера `Game WebSocket closed` (код и причина), а в логе `[server]` — `WebSocket origin not allowed` или `WebSocket session rejected`. Последнее сообщение показывает наличие token без вывода его значения. Ошибка Trunk `SendAfterClosing` возникает при пересылке в уже закрытый канал и сама по себе не сообщает причину отказа. Для тестового локального входа включите `localAuth: true`; учётные записи для разработки указаны в `apps/server/api/auth/local.ts`.
 

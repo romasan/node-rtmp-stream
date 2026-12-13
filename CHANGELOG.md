@@ -1,6 +1,10 @@
 # Changelog
 
 ## 13.12.2026
+- Add a Windows CMD script to install npm dependencies and fetch locked Rust dependencies.
+- Document how to enable local development authentication and reload the server configuration.
+- Add a CMD launcher for the Windows development script.
+- Add a PowerShell script to launch the development server on Windows.
 - Remove the hidden FAQ build-commit toast and its build-time Git metadata.
 - Show the build commit in a two-second bottom toast after every ten FAQ icon taps or clicks.
 - Use a directly tappable HTML chat input in Telegram Mini Apps to open the mobile keyboard while sharing Slint draft and send state.
