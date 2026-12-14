@@ -2,6 +2,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { once } = require('node:events');
+const { parseArgs } = require('node:util');
+const { setTimeout: delay } = require('node:timers/promises');
 const { buildTimeline, sampleTimeline, cameraAt } = require('./episodeAnimation/timeline');
 const { readExpansions, inspectReplay, Replay } = require('./episodeAnimation/replay');
 const constants = require('../shared/constants.json');
@@ -90,7 +92,7 @@ function rendererServer(config, backgrounds) {
 	});
 }
 
-async function run(episode = 'CURRENT', configFile) {
+async function run(episode = 'CURRENT', configFile, { preview = false } = {}) {
 	if (!/^(CURRENT|s\d+e\d+)$/i.test(episode)) throw new Error('Episode must be CURRENT or s<number>e<number>.');
 	episode = episode.toUpperCase() === 'CURRENT' ? 'CURRENT' : episode.toLowerCase();
 	const config = readConfig(configFile);
@@ -105,23 +107,23 @@ async function run(episode = 'CURRENT', configFile) {
 	const from = config.render.from - 1, to = config.render.to === null ? timeline.totalFrames - 1 : config.render.to - 1;
 	if (from > to || to >= timeline.totalFrames) throw new Error(`Render range must be within 1…${timeline.totalFrames}.`);
 	const output = path.resolve(config.output);
-	fs.mkdirSync(output, { recursive: true });
-	const existing = fs.readdirSync(output).filter(f => /^\d{8}\.png$/.test(f) || f === 'manifest.json');
+	if (!preview) fs.mkdirSync(output, { recursive: true });
+	const existing = preview ? [] : fs.readdirSync(output).filter(f => /^\d{8}\.png$/.test(f) || f === 'manifest.json');
 	if (existing.length && !config.overwrite) throw new Error(`Output already contains frames: ${output}. Choose another output or set overwrite: true.`);
 	if (config.overwrite) for (const name of existing) fs.unlinkSync(path.join(output, name));
 	const label = config.label ?? `Пиксель батл ${config.year} ${episode === 'CURRENT' ? constants.episode : episode.toUpperCase()}`;
 	const manifest = { episode, label, config, timeline, expansions, totalPixels: total, backgroundFrames: backgrounds.length, renderedFrames: 0, status: 'rendering' };
-	const writeManifest = () => fs.writeFileSync(path.join(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+	const writeManifest = () => !preview && fs.writeFileSync(path.join(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 	const replay = new Replay(pixelsFile, expansions);
-	let browser, server;
+	let browser, server, page;
 	try {
 		await replay.initialize(config.firstFrame && path.resolve(config.firstFrame));
 		server = rendererServer(config, backgrounds);
 		server.listen(0, '127.0.0.1');
 		await once(server, 'listening');
 		const { chromium } = require('playwright');
-		browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader', '--force-color-profile=srgb'] });
-		const page = await browser.newPage({ viewport: { width: config.width, height: config.height }, deviceScaleFactor: 1 });
+		browser = await chromium.launch({ headless: !preview, args: ['--enable-unsafe-swiftshader', '--force-color-profile=srgb'] });
+		page = await browser.newPage({ viewport: { width: config.width, height: config.height }, deviceScaleFactor: 1 });
 		let pageError;
 		page.on('pageerror', error => { pageError = error; });
 		await page.goto(`http://127.0.0.1:${server.address().port}/`);
@@ -129,8 +131,16 @@ async function run(episode = 'CURRENT', configFile) {
 		await page.evaluate(options => window.setupEpisode(options), { config, expansions, label });
 		writeManifest();
 		console.log(`${total} pixels, ${expansions.length - 1} expansions, ${timeline.totalFrames} frames (${timeline.totalFrames / config.fps}s).`);
+		if (preview) console.log('Preview: close the browser window to stop. No files will be saved.');
 		let lastCount = -1, lastPart = -1;
-		for (let frame = from; frame <= to; frame += config.render.every) {
+		const started = performance.now();
+		for (let frame = from; frame <= to; frame += preview ? 1 : config.render.every) {
+			if (preview) {
+				await delay(Math.max(0, (frame - from) * 1000 / config.fps - (performance.now() - started)));
+				if (page.isClosed()) break;
+				// Keep wall-clock playback speed even when rendering cannot reach the configured FPS.
+				frame = Math.min(to, Math.max(frame, from + Math.floor((performance.now() - started) * config.fps / 1000)));
+			}
 			const sample = sampleTimeline(timeline, frame);
 			await replay.advance(sample.count, sample.part);
 			const changed = lastCount !== replay.count || lastPart !== replay.part;
@@ -140,7 +150,7 @@ async function run(episode = 'CURRENT', configFile) {
 			});
 			if (pageError) throw pageError;
 			lastCount = replay.count; lastPart = replay.part;
-			await page.screenshot({ path: path.join(output, `${String(frame + 1).padStart(8, '0')}.png`), type: 'png', timeout: 120_000 });
+			if (!preview) await page.screenshot({ path: path.join(output, `${String(frame + 1).padStart(8, '0')}.png`), type: 'png', timeout: 120_000 });
 			manifest.renderedFrames++;
 			if (manifest.renderedFrames % 60 === 0) {
 				writeManifest();
@@ -149,9 +159,15 @@ async function run(episode = 'CURRENT', configFile) {
 		}
 		manifest.status = 'complete';
 		writeManifest();
-		console.log(`Saved ${manifest.renderedFrames} PNG frames to ${output}`);
+		if (preview) {
+			if (!page.isClosed()) {
+				console.log('Preview finished. Close the browser window to exit.');
+				await once(page, 'close');
+			}
+		} else console.log(`Saved ${manifest.renderedFrames} PNG frames to ${output}`);
 		return manifest;
 	} catch (error) {
+		if (preview && page?.isClosed()) { manifest.status = 'closed'; return manifest; }
 		manifest.status = 'failed'; manifest.error = error.message; writeManifest();
 		throw error;
 	} finally {
@@ -161,9 +177,18 @@ async function run(episode = 'CURRENT', configFile) {
 	}
 }
 
-const episodeAnimation = (...args) => run(...args).catch(error => {
-	console.error(`episodeAnimation: ${error.message}`);
-	process.exitCode = 1;
-});
+function parseCli(args) {
+	const { values, positionals } = parseArgs({ args: args.map(String), options: { preview: { type: 'boolean', default: false } }, allowPositionals: true });
+	if (positionals.length > 2) throw new Error('Usage: episodeAnimation [CURRENT|s<number>e<number>] [config.json] [--preview]');
+	return [positionals[0], positionals[1], { preview: values.preview }];
+}
+
+const episodeAnimation = async (...args) => {
+	try { return await run(...parseCli(args)); }
+	catch (error) {
+		console.error(`episodeAnimation: ${error.message}`);
+		process.exitCode = 1;
+	}
+};
 if (require.main === module) episodeAnimation(...process.argv.slice(2));
-module.exports = { episodeAnimation, run, readConfig, backgroundFiles };
+module.exports = { episodeAnimation, run, readConfig, backgroundFiles, parseCli };

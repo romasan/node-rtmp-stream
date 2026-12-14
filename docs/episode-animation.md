@@ -14,6 +14,16 @@ ffmpeg -i bg.mp4 -vf "fps=60" tmp/%08d.jpg
 npm run tools -- episodeAnimation s4e2 tools/episodeAnimation.example.json
 ```
 
+Для предпросмотра в видимом окне Chromium без сохранения PNG и `manifest.json` добавьте `--preview`:
+
+```bash
+npm run tools -- episodeAnimation s4e2 tools/episodeAnimation.example.json --preview
+# Либо напрямую:
+node tools/episodeAnimation.js s4e2 tools/episodeAnimation.example.json --preview
+```
+
+Предпросмотр воспроизводит диапазон `render.from`–`render.to` с частотой `fps` по реальному времени. `render.every` игнорируется; если компьютер не успевает отрисовывать кадры, промежуточные кадры пропускаются. Для более плавного просмотра можно уменьшить разрешение. Выходной каталог не создаётся и не изменяется даже при `overwrite: true`. После окончания последний кадр остаётся на экране; закройте окно браузера для выхода. Можно закрыть его и во время воспроизведения.
+
 Вместо `s4e2` можно указать другой архивный эпизод или `CURRENT`. Архив читается из `db/archive/<эпизод>/`, текущие данные — из `db/`. Нужны оба файла: `pixels.log` и `expands.log`, упорядоченные по времени. Во время рендера данные не должны изменяться; для активного эпизода используйте архивную копию или остановите запись.
 
 Скопируйте `tools/episodeAnimation.example.json` в собственный JSON-конфиг. Все пути отсчитываются от текущей рабочей директории, при запуске через npm — от корня проекта.

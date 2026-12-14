@@ -51,7 +51,7 @@ window.setupEpisode = async (options) => {
 	// Each instance lands on one actual pixel; large boards use a distributed subset.
 	const cells = expansions[0].width * expansions[0].height;
 	tileSeeds = Array.from({ length: Math.min(cells, 8192) }, () => Array.from({ length: 8 }, rand));
-	tileGeometry = new RoundedBoxGeometry(1, 1, .13, 2, .075);
+	tileGeometry = new RoundedBoxGeometry(1, 1, .2, 2, .075);
 	tiles = new THREE.InstancedMesh(tileGeometry, new THREE.MeshStandardMaterial({ color: '#fff7ff', roughness: .4, metalness: .03 }), tileSeeds.length);
 	scene.add(tiles);
 };

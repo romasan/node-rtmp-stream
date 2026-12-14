@@ -1,6 +1,7 @@
 # Changelog
 
 ## 14.12.2026
+- Add --preview to play episode animations in a visible Chromium window in real time without saving frames or modifying output files.
 - Document the player client design system in DESIGN.md, including tokens, components and mobile behavior, excluding the admin UI.
 - Grow new canvas areas pixel by pixel during expansion animations while preserving existing artwork and synchronizing with the camera.
 

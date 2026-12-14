@@ -171,3 +171,108 @@ test('invalid logs and invalid camera config fail instead of silently corrupting
 	fs.writeFileSync(cf, JSON.stringify({ openingDuration: -1 }));
 	assert.throws(() => readConfig(cf), /openingDuration/);
 });
+
+test('preview flag accepts either position and preserves episode/config arguments', () => {
+	const { parseCli } = require('../../tools/episodeAnimation');
+	assert.deepEqual(parseCli(['s4e2', 'config.json', '--preview']), ['s4e2', 'config.json', { preview: true }]);
+	assert.deepEqual(parseCli(['--preview', 'CURRENT']), ['CURRENT', undefined, { preview: true }]);
+	assert.deepEqual(parseCli([]), [undefined, undefined, { preview: false }]);
+	assert.throws(() => parseCli(['--preveiw']), /Unknown option/);
+});
+
+test('preview follows wall time, skips slow frames, handles window closure and leaves output untouched', () => {
+	const { execFileSync } = require('node:child_process');
+	// Isolate browser/replay doubles in a child process; exercise the real CLI and render loop.
+	const script = `
+		const assert = require('node:assert/strict');
+		const fs = require('node:fs');
+		const os = require('node:os');
+		const path = require('node:path');
+		const { EventEmitter } = require('node:events');
+		const { setTimeout: delay } = require('node:timers/promises');
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'episode-preview-'));
+		const mode = process.argv[1];
+		const preview = mode !== 'export';
+		const output = path.join(dir, 'output');
+		const configFile = path.join(dir, 'config.json');
+		const replayPath = require.resolve('./tools/episodeAnimation/replay');
+		let replayClosed = false, browserClosed = false, screenshots = 0, frames = [];
+		require.cache[replayPath] = { exports: {
+			readExpansions: () => [{ width: 2, height: 2, shiftX: 0, shiftY: 0, pixel: 0 }],
+			inspectReplay: async () => 3,
+			Replay: class {
+				count = 0; part = 0;
+				async initialize() {}
+				async advance(count, part) { this.count = count; this.part = part; }
+				image() { return 'test-image'; }
+				async close() { replayClosed = true; }
+			},
+		} };
+		require('node:http').createServer = () => {
+			const server = new EventEmitter();
+			server.listen = () => setImmediate(() => server.emit('listening'));
+			server.address = () => ({ port: 12345 });
+			server.closeAllConnections = () => {};
+			server.close = callback => callback();
+			return server;
+		};
+		const page = new EventEmitter();
+		let closed = false;
+		const close = () => { closed = true; page.emit('close'); };
+		page.isClosed = () => closed;
+		page.goto = page.waitForFunction = async () => {};
+		page.evaluate = async (_, payload) => {
+			if (!payload.sample) return;
+			frames.push(payload.sample.time);
+			if (mode === 'early') { close(); throw new Error('Target page has been closed'); }
+			if (mode === 'slow') await delay(250);
+			if (preview && payload.sample.time >= .2) setTimeout(close, 30);
+		};
+		page.screenshot = async ({ path: file }) => { screenshots++; fs.writeFileSync(file, 'frame'); };
+		require('playwright').chromium.launch = async options => {
+			assert.equal(options.headless, !preview);
+			return { newPage: async () => page, close: async () => { browserClosed = true; } };
+		};
+		(async () => {
+			try {
+				if (mode === 'existing') {
+					fs.mkdirSync(output);
+					fs.writeFileSync(path.join(output, '00000001.png'), 'keep');
+					fs.writeFileSync(path.join(output, 'manifest.json'), 'keep');
+				}
+				fs.writeFileSync(configFile, JSON.stringify({
+					duration: .3, fps: 10, intro: 0, expansion: 0, zoom: 0, outro: 0,
+					background: null, output, overwrite: true,
+					render: { every: preview ? 60 : 1 },
+				}));
+				process.argv = ['node', 'tools/index.js', 'episodeAnimation', 'CURRENT', configFile, ...(preview ? ['--preview'] : [])];
+				const start = performance.now();
+				// tools/index.js dispatches asynchronously; wait for its invocation to finish.
+				const animation = require('./tools/episodeAnimation');
+				const original = animation.episodeAnimation;
+				let completion;
+				animation.episodeAnimation = (...args) => completion = original(...args);
+				require('./tools/index');
+				const result = await completion;
+				assert.equal(process.exitCode, undefined);
+				assert.ok(replayClosed && browserClosed);
+				assert.equal(screenshots, preview ? 0 : 3);
+				if (mode === 'existing') {
+					assert.deepEqual(fs.readdirSync(output).sort(), ['00000001.png', 'manifest.json']);
+					for (const file of fs.readdirSync(output)) assert.equal(fs.readFileSync(path.join(output, file), 'utf8'), 'keep');
+				} else if (preview) assert.equal(fs.existsSync(output), false);
+				else assert.equal(JSON.parse(fs.readFileSync(path.join(output, 'manifest.json'))).status, 'complete');
+				if (mode === 'early') assert.equal(result.status, 'closed');
+				else if (preview) {
+					assert.ok(performance.now() - start >= 200);
+					assert.equal(frames.at(-1), .2);
+					if (mode === 'slow') assert.ok(frames.length < 3);
+					else assert.equal(frames.length, 3);
+				}
+			} finally { fs.rmSync(dir, { recursive: true, force: true }); }
+		})().catch(error => { console.error(error); process.exitCode = 1; });
+	`;
+	for (const mode of ['preview', 'existing', 'early', 'slow', 'export']) {
+		execFileSync(process.execPath, ['-e', script, mode], { cwd: path.resolve(__dirname, '../..'), timeout: 10000 });
+	}
+});

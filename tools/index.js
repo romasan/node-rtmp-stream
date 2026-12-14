@@ -41,7 +41,7 @@ const getLib = (key) => {
 const [command, ...attrs] = argv;
 
 if (libs.indexOf(command) >= 0) {
-	getLib(command)(...attrs);
+	getLib(command)(...(command === 'episodeAnimation' ? hideBin(process.argv).slice(1) : attrs));
 }
 
 module.exports = libs;
