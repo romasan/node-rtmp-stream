@@ -337,6 +337,7 @@ component PlayerLine inherits HorizontalLayout {
     }
     PlatformIcon { area: entry.area; }
     StatisticsText {
+        height: Math.max(16px, self.preferred-height);
         text: entry.name; overflow: elide; horizontal-stretch: 1;
     }
     StatisticsText { text: entry.count; }

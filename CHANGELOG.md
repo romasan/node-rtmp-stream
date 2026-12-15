@@ -1,6 +1,7 @@
 # Changelog
 
 ## 15.12.2026
+- Fix clipped rating loading text and invisible Japanese nicknames by sizing the window and nickname text to fit their content.
 - Load Japanese and emoji fallback fonts before displaying rating players and let rows grow to fit nickname font metrics.
 
 ## 14.12.2026
