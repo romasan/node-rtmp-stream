@@ -1,6 +1,7 @@
 # Changelog
 
 ## 15.12.2026
+- Restore subtle full-row hover highlights for chat messages, leaderboard participants and online players.
 - Center rating nicknames vertically and lower platform icons by 2px for optical alignment in the leaderboard and online list.
 - Fix clipped rating loading text and invisible Japanese nicknames by sizing the window and nickname text to fit their content.
 - Load Japanese and emoji fallback fonts before displaying rating players and let rows grow to fit nickname font metrics.

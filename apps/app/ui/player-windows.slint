@@ -149,6 +149,13 @@ export struct ChatEditorState {
     visible: bool,
 }
 
+component HoverRow inherits Rectangle {
+    background: hit.has-hover ? #0000000d : transparent;
+    hit := TouchArea {
+        @children
+    }
+}
+
 export component ChatContent inherits Rectangle {
     in property <bool> native-editor;
     callback native-input(ChatEditorState);
@@ -204,51 +211,54 @@ export component ChatContent inherits Rectangle {
                     entries := VerticalLayout {
                         spacing: 0px;
                         if day.label != "": Rectangle { height: heading.preferred-height; }
-                        for message in day.messages: VerticalLayout {
-                            padding-top: 5px;
-                            padding-bottom: 5px;
-                            spacing: 0px;
-                            HorizontalLayout {
-                                spacing: 4px;
-                                PlatformIcon { area: message.area; }
-                                Rectangle {
-                                    horizontal-stretch: 1;
-                                    min-height: 17px;
+                        for message in day.messages: HoverRow {
+                            height: message-layout.preferred-height;
+                            message-layout := VerticalLayout {
+                                padding-top: 5px;
+                                padding-bottom: 5px;
+                                spacing: 0px;
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    PlatformIcon { area: message.area; }
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        min-height: 17px;
+                                        Text {
+                                            x: 0;
+                                            width: parent.width;
+                                            text: message.label;
+                                            color: black;
+                                            overflow: elide;
+                                            horizontal-alignment: left;
+                                            font-family: root.chat-font;
+                                            font-size: 16px;
+                                            letter-spacing: 1px;
+                                        }
+                                        if root.authorized && message.name != root.nickname && message.name != "": TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.draft = root.draft + (root.draft == "" ? "" : " ") + "@" + message.name + " ";
+                                                editor.focus();
+                                                editor.select-all();
+                                                editor.clear-selection();
+                                            }
+                                        }
+                                    }
                                     Text {
-                                        x: 0;
-                                        width: parent.width;
-                                        text: message.label;
+                                        text: message.time;
                                         color: black;
-                                        overflow: elide;
-                                        horizontal-alignment: left;
                                         font-family: root.chat-font;
                                         font-size: 16px;
                                         letter-spacing: 1px;
                                     }
-                                    if root.authorized && message.name != root.nickname && message.name != "": TouchArea {
-                                        mouse-cursor: pointer;
-                                        clicked => {
-                                            root.draft = root.draft + (root.draft == "" ? "" : " ") + "@" + message.name + " ";
-                                            editor.focus();
-                                            editor.select-all();
-                                            editor.clear-selection();
-                                        }
-                                    }
                                 }
-                                Text {
-                                    text: message.time;
-                                    color: black;
-                                    font-family: root.chat-font;
-                                    font-size: 16px;
-                                    letter-spacing: 1px;
+                                StyledText {
+                                    text: message.text;
+                                    default-color: black;
+                                    default-font-family: root.chat-font;
+                                    default-font-size: 16px;
+                                    link-clicked(url) => { root.open-link(url); }
                                 }
-                            }
-                            StyledText {
-                                text: message.text;
-                                default-color: black;
-                                default-font-family: root.chat-font;
-                                default-font-size: 16px;
-                                link-clicked(url) => { root.open-link(url); }
                             }
                         }
                     }
@@ -326,26 +336,28 @@ component StatisticsText inherits Text {
     vertical-alignment: center;
 }
 
-component PlayerLine inherits HorizontalLayout {
+component PlayerLine inherits HoverRow {
     in property <PlayerRow> entry;
     min-height: 21.5px;
-    spacing: 4px;
-    StatisticsText {
-        text: entry.place == "" ? "" : entry.place + ".";
-        width: 20px;
-        horizontal-alignment: right;
+    line := HorizontalLayout {
+        spacing: 4px;
+        StatisticsText {
+            text: entry.place == "" ? "" : entry.place + ".";
+            width: 20px;
+            horizontal-alignment: right;
+        }
+        PlatformIcon {
+            area: entry.area;
+            // Match the visible glyph center of the pixel font and its fallbacks.
+            y: (root.height - self.height) / 2 + 2px;
+        }
+        StatisticsText {
+            height: Math.max(16px, self.preferred-height);
+            y: (root.height - self.height) / 2;
+            text: entry.name; overflow: elide; horizontal-stretch: 1;
+        }
+        StatisticsText { text: entry.count; }
     }
-    PlatformIcon {
-        area: entry.area;
-        // Match the visible glyph center of the pixel font and its fallbacks.
-        y: (root.height - self.height) / 2 + 2px;
-    }
-    StatisticsText {
-        height: Math.max(16px, self.preferred-height);
-        y: (root.height - self.height) / 2;
-        text: entry.name; overflow: elide; horizontal-stretch: 1;
-    }
-    StatisticsText { text: entry.count; }
 }
 
 export component StatisticsContent inherits SkinWell {
