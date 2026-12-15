@@ -328,7 +328,7 @@ component StatisticsText inherits Text {
 
 component PlayerLine inherits HorizontalLayout {
     in property <PlayerRow> entry;
-    height: 21.5px;
+    min-height: 21.5px;
     spacing: 4px;
     StatisticsText {
         text: entry.place == "" ? "" : entry.place + ".";
