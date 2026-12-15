@@ -342,8 +342,10 @@ export async function stats() {
     statsRequest = controller;
     client.stats_status('Загрузка…');
     try {
-        const { total, leaderboard, onlineCount, onlineList } =
-            await (await request('/stats', { signal: controller.signal })).json();
+        const [{ total, leaderboard, onlineCount, onlineList }] = await Promise.all([
+            request('/stats', { signal: controller.signal }).then(response => response.json()),
+            Promise.allSettled([loadChatFont(), loadEmojiFont()]),
+        ]);
         if (controller.signal.aborted) return;
         const number = value => Number(value).toLocaleString('ru');
         const data = {
