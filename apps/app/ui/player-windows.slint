@@ -335,9 +335,14 @@ component PlayerLine inherits HorizontalLayout {
         width: 20px;
         horizontal-alignment: right;
     }
-    PlatformIcon { area: entry.area; }
+    PlatformIcon {
+        area: entry.area;
+        // Match the visible glyph center of the pixel font and its fallbacks.
+        y: (root.height - self.height) / 2 + 2px;
+    }
     StatisticsText {
         height: Math.max(16px, self.preferred-height);
+        y: (root.height - self.height) / 2;
         text: entry.name; overflow: elide; horizontal-stretch: 1;
     }
     StatisticsText { text: entry.count; }
