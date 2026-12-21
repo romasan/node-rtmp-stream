@@ -50,25 +50,58 @@ fn rows_highlight_and_restore_without_blocking_chat_actions() {
     };
     let move_to = |x, y| window.window().dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(x, y) });
     let normal = render();
-    // Cover both player lists and several lines of a chat message, including its link.
-    for (left, right, ys) in [(13, 305, vec![65., 113.]), (326, 632, vec![17., 35., 55.])] {
-        for y in ys {
-            move_to(((left + right) / 2) as f32, y);
+    // Native font metrics move rows between platforms. Discover their vertical
+    // bounds by hovering through the panel, while requiring exactly two rows.
+    let mut chat_rows = Vec::new();
+    for (left, right) in [(13, 305), (326, 632)] {
+        let mut row_bounds = Vec::new();
+        for y in 0..217 {
+            move_to(((left + right) / 2) as f32, y as f32);
             let hovered = render();
-            for x in [left, right] {
-                let index = y as usize * 640 + x;
-                assert!(hovered[index].0 < normal[index].0, "row background must darken at {x},{y}: {:?} -> {:?}", normal[index], hovered[index]);
+            let changed_rows: Vec<_> = (0..217)
+                .filter(|&row| (left..=right).any(|x| hovered[row * 640 + x] != normal[row * 640 + x]))
+                .collect();
+            if let (Some(&top), Some(&last)) = (changed_rows.first(), changed_rows.last()) {
+                let bounds = (top, last + 1);
+                assert!(top <= y && y <= last, "hover must highlight the row under the pointer");
+                if !row_bounds.contains(&bounds) { row_bounds.push(bounds); }
             }
-            move_to(639., 249.);
-            assert_eq!(render(), normal, "leaving a row must restore its background");
         }
+        assert_eq!(row_bounds.len(), 2, "both rows in panel {left} must highlight");
+        for &(top, bottom) in &row_bounds {
+            let y = (top + bottom) / 2;
+            // Hover near either edge as well as over the name/message text.
+            for x in [left + 2, (left + right) / 2, right - 2] {
+                move_to(x as f32, y as f32);
+                let hovered = render();
+                for edge in [left, right] {
+                    assert!((top..bottom).any(|row| {
+                        let index = row * 640 + edge;
+                        hovered[index].0 < normal[index].0
+                    }), "the full row must darken at edge {edge} when hovering {x},{y}");
+                }
+                move_to(639., 249.);
+                assert_eq!(render(), normal, "leaving a row must restore its background");
+            }
+        }
+        if left > 320 { chat_rows = row_bounds; }
     }
-    for (x, y) in [(370., 17.), (350., 35.)] {
+    let click = |x, y| {
         move_to(x, y);
         let position = LogicalPosition::new(x, y);
         window.window().dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
         window.window().dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
+    };
+    let (top, bottom) = chat_rows[0];
+    // Find the nickname and link hit areas within the actual first message.
+    for y in top..bottom {
+        click(370., y as f32);
+        if !ui.get_draft().is_empty() { break; }
     }
     assert_eq!(ui.get_draft(), "@Player ");
-    assert!(!links.borrow().is_empty(), "chat links must remain clickable");
+    for y in (top..bottom).rev() {
+        click(350., y as f32);
+        if !links.borrow().is_empty() { break; }
+    }
+    assert_eq!(links.borrow().first().map(|url| url.to_string()), Some("https://example.com/a/long/link/that/wraps/onto/several/lines".to_owned()));
 }

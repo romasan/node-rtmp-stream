@@ -1,5 +1,8 @@
 # Changelog
 
+## 21.12.2026
+- Make row hover tests discover rendered row bounds instead of relying on platform-specific font coordinates.
+
 ## 15.12.2026
 - Restore subtle full-row hover highlights for chat messages, leaderboard participants and online players.
 - Center rating nicknames vertically and lower platform icons by 2px for optical alignment in the leaderboard and online list.
