@@ -2,11 +2,12 @@
 
 Многопользовательский pixel-art проект («место»), в котором игроки совместно рисуют на общем полотне. Вдохновлён r/place. Игроки авторизуются через Twitch, Discord, Steam, Telegram или VK, ставят по одному пикселю с перезарядкой (кулдауном), общаются в чате, а админы управляют банами, статистикой, картами активности, паузой и расширением полотна.
 
-Проект состоит из трёх приложений:
+Проект состоит из четырёх приложений:
 
 - `apps/app/` — пользовательский клиент Slint + Rust/WASM; сборка через Trunk.
 - `apps/admin/` — панель модератора на React и TypeScript; сборка через Parcel.
 - `apps/server/` — сервер Node.js и TypeScript: HTTP API, WebSocket и полотно.
+- `apps/twitch/` — Twitch Extension на JavaScript/Canvas для компьютеров и мобильного приложения Twitch.
 
 ---
 
@@ -16,6 +17,7 @@
 |---|---|
 | Клиент | Rust, Slint, FemtoVG, WebAssembly, Trunk |
 | Админка | React 18, TypeScript, SCSS Modules, Parcel 2 |
+| Twitch Extension | JavaScript, Canvas 2D, Parcel 2, Twitch Extension Helper; отдельная сборка без WASM |
 | Сервер | Node.js, TypeScript, ts-node, WebSocket (`ws`), `node-canvas`, sqlite3, встроенный `node:sqlite` |
 | Авторизация | OAuth2: Twitch, Discord, Steam, Telegram, VK |
 | БД | SQLite (`db/db.sqlite3`) — чат, авторизация, журнал выходов, баны и настройки кулдауна; JSON-файлы (`db/values.json`, `db/antibot.json`) |
@@ -36,6 +38,7 @@ apps/
   admin/              React-админка, HTML авторизации и 404
   app/                Rust/Slint, Trunk, UI и браузерный мост
   server/             TypeScript-сервер и пример конфигурации
+  twitch/             Оверлей Twitch, мобильный клиент, тесты и ZIP для Twitch CDN
 assets/               Общие изображения и шрифт
 docs/                 Руководства, включая генерацию анимированного таймлапса
 shared/               Общие данные: constants.json (год и эпизод), ws-schema.json
@@ -282,6 +285,26 @@ python3 -m http.server 9000 --directory dist-release
 
 > `canvas` — нативный модуль: он собирается под ту версию Node, которой выполняется установка зависимостей. После смены версии Node (например, через `nvm`) нужно переустановить зависимости (`npm install`) или пересобрать модуль (`npm rebuild canvas`), иначе `require('canvas')` упадёт с ошибкой `NODE_MODULE_VERSION`.
 
+### 13. Twitch Extension (`apps/twitch/`)
+
+Расширение использует то же production-полотно, что сайт и Telegram, через `https://api.pixelbattles.ru`. На компьютере кнопка «Играть» открывает непрозрачное полотно поверх плеера, «Свернуть» возвращает к видео. В мобильном приложении Twitch используется отдельный viewer `mobile.html` в доступной Twitch области расширения, а не гарантированно поверх видео.
+
+В интерфейсе оставлены фон, полотно, палитра, HSV/HEX-редактор цвета с пипеткой и информация о пикселе. Чат, логин других провайдеров, рейтинг, FAQ, логотип, социальные ссылки и таймлапс не показываются. Масштаб меняется колесом, жестом двух пальцев и кнопками «+»/«−»; полотно можно перетаскивать. На телефоне касание выбирает пиксель, а кнопка «Поставить пиксель» подтверждает действие. На компьютере сведения об авторе появляются при наведении, на телефоне — после выбора или удержания. Палитра и окна используют исходные PNG-рамки сайта и его логические размеры: настольная палитра высотой 60 px с образцами 20×20 px, окно «Цвет» 244×306 px с вертикальной полосой оттенка, HEX и пипеткой. Палитру можно переместить за полосатую ручку, окна — за заголовок; подтверждение входа содержит светлую утопленную область и затемняет полотно.
+
+Twitch Extension Helper передаёт JWT через `onAuthorized`. Просмотр доступен без передачи настоящего ID, а первая попытка рисования предлагает разрешить передачу Twitch ID через `requestIdShare()`. Сервер проверяет подпись JWT, срок, роль, канал и `opaque_user_id`; настоящий `user_id` связывается с существующей учёткой `twitch:ID`. Баны и кулдаун общие с сайтом; роль модератора Twitch сама по себе не выдаёт права модератора игры.
+
+| Эндпоинт | Назначение |
+|---|---|
+| `POST /twitch/session` | JSON `{token: <SDK JWT>}` → одноразовый WebSocket-билет; разрешён origin расширения либо явно заданный `originAlias` |
+| `GET /twitch/pix?x=…&y=…` | Сведения о пикселе; `Authorization: Bearer <SDK JWT>` и существующая сессия расширения |
+| `GET /canvas.png` | Снимок общего полотна; последующие изменения приходят по существующему protobuf WebSocket |
+
+Сторонние cookie не требуются. Сессия игры остаётся на сервере; клиент получает билет на 30 секунд, привязанный к origin и передаваемый как второй WebSocket-subprotocol после `pixelbattle-twitch`. Билет одноразовый, JWT и сессия игры не попадают в URL. Сокет закрывается по истечении SDK JWT; при обновлении токена клиент переподключается. При потере связи используется heartbeat и повторное подключение; постановка пикселя автоматически не повторяется. После перезапуска сервера билеты и сопоставления расширения создаются заново.
+
+`npm run build:twitch` собирает читаемые JS/CSS и статические файлы в `apps/twitch/dist/`, создаёт `mobile.html`, копирует страницу настройки `config.html` и упаковывает `apps/twitch/twitch-extension.zip`. Нужна утилита `zip`. Сборка проверяет отсутствие inline-скриптов и размер набора файлов до 1 МБ; она не входит в `build:site`. Кодек читает `shared/ws-schema.json` без динамической генерации кода, запрещённой CSP Twitch. `npm run test:twitch` проверяет протокол, геометрию и жизненный цикл подключения. Для локального просмотра на фиктивных данных: после сборки выполните `node apps/twitch/tests/preview.cjs` и откройте `http://127.0.0.1:1422/` либо `/?platform=mobile`; этот режим не отправляет запросы в production.
+
+Регистрация, секреты сервера, загрузка ZIP, Hosted Test и ограничения публикации описаны в [инструкции Twitch](docs/twitch-extension.md). Для запуска в Twitch требуется зарегистрированное расширение и обновление API на production; одна локальная сборка не активирует расширение. Статичный кадр трансляции не заменяет модерацию живого пользовательского контента внутри расширения.
+
 ---
 
 ## Конфигурация (`apps/server/config.json`)
@@ -300,6 +323,9 @@ python3 -m http.server 9000 --directory dist-release
 | `server.maxConnectionsWithOneIP` | Максимум одновременно допущенных авторизованных учёток с одного IP; все сессии одной учётки занимают одно место, гости не учитываются |
 | `server.maxSocketsWithOneIP` | Максимум открытых WebSocket-сокетов с одного IP, включая гостей; по умолчанию 50 |
 | `server.auth.*` | Клиентские ID/секреты Twitch, Discord, Steam, Telegram |
+| `server.auth.twitchExtension.extensionId` | Client ID зарегистрированного Twitch Extension; разрешает точный origin `https://<id>.ext-twitch.tv` для HTTP и WebSocket |
+| `server.auth.twitchExtension.jwtSecret` | Extension Secret из Twitch Console в исходном base64; используется только на сервере для проверки SDK JWT |
+| `server.auth.twitchExtension.channelIds` | Разрешённые Twitch channel ID; пустой массив разрешает все каналы, для своего стрима укажите один ID |
 | `adminEmail` | Twitch-email администратора |
 | `moderatorNicks` | Twitch-ники модераторов через запятую (устаревший способ: ник можно сменить в Twitch) |
 | `moderatorIds` | Неизменяемые Twitch user id модераторов через запятую; предпочтительнее `moderatorNicks` |
@@ -350,7 +376,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\dev-windows.ps
 
 Отдельные production-сборки: `npm run build:app`, `npm run build:admin`, `npm run build:server`. Тесты сервера, Slint и админки можно запускать отдельно: `npm run test:server`, `npm run test:app` и `node --test scripts/tests/*.test.cjs` (входят в `npm test`). TypeScript админки проверяется через `npm run check`. Для Slint также доступны `trunk serve` и `trunk build --release` из `apps/app/`. Единый адрес для игры, админки и страниц входа/выхода — `http://localhost:1234/`. Прокси направляет игру в Trunk на порту 1420, админку и страницы авторизации в Parcel на порту 1235, API и WebSocket — на `127.0.0.1:8080`. Для переходов после авторизации установите в локальном `apps/server/config.json` значения `server.host` и `server.origin` в `http://localhost:1234`. Для открытия Slint напрямую добавьте в `server.originAlias` точный origin из адресной строки, например `http://localhost:1420`, `http://127.0.0.1:1420` или `http://[::1]:1420`. Для браузера это разные origin; разрешение `localhost` не разрешает `127.0.0.1`. То же правило применяется к порту 1234 при открытии игры через общий dev-прокси. При локальном запуске по HTTP установите `server.secure: false`: иначе cookie сессии получает флаг `Secure`, который Safari может отклонить на HTTP, и WebSocket будет постоянно переподключаться. Для HTTPS в production используйте `server.secure: true`. При циклическом переподключении смотрите в консоли браузера `Game WebSocket closed` (код и причина), а в логе `[server]` — `WebSocket origin not allowed` или `WebSocket session rejected`. Последнее сообщение показывает наличие token без вывода его значения. Ошибка Trunk `SendAfterClosing` возникает при пересылке в уже закрытый канал и сама по себе не сообщает причину отказа. Для тестового локального входа включите `localAuth: true`; учётные записи для разработки указаны в `apps/server/api/auth/local.ts`.
 
-`npm run tools <команда>` запускает существующие утилиты; `npm run build:twitch` упаковывает Twitch extension. `npm start` собирает сервер и запускает его через pm2. Хук pre-commit выполняет `npm run check` и `npm test`.
+`npm run tools <команда>` запускает существующие утилиты; `npm run build:twitch` собирает и упаковывает `apps/twitch/`; `npm run test:twitch` запускает его тесты (включены в `npm test`). `npm start` собирает сервер и запускает его через pm2. Хук pre-commit выполняет `npm run check` и `npm test`.
 
 GitHub Actions устанавливает зависимости через `npm ci`, проверяет проект, собирает приложения и публикует `dist-release/` в `gh-pages`.
 

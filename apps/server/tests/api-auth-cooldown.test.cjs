@@ -9,6 +9,7 @@ function fixture() {
     const utils = { getToken: () => 'session', getStatus: () => true, checkSession: () => true,
         checkUserAuthByToken: () => true, checkBan: () => false, Log() {}, resetCountdownTemp: () => { resets++; } };
     const deps = { '../repoRoot': { repoRoot: '/repo' }, '/repo/package.json': { version: 'test' },
+        './twitch': {}, '../utils/twitchTransport': { isTwitchOrigin: () => false },
         '../config.json': { server: { origin: 'https://game.test' } }, '../helpers': { getIPAddress: () => '192.0.2.1' }, '../utils': utils,
         fs: { createReadStream: () => { assert.fail('Banned requests must not generate a random-data stream'); } },
     };

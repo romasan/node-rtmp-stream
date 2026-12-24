@@ -1,5 +1,14 @@
 # Changelog
 
+## 24.12.2026
+- Add the Twitch extension config page to the CDN package so the console configuration path no longer returns 404.
+- Document the TCP MTU probing requirement for Twitch extension clients behind reduced-MTU proxies.
+- Fix the Twitch extension connection failure caused by calling native fetch with a non-global receiver.
+
+## 23.12.2026
+- Match Twitch palette and dialogs to the website with original skin artwork, exact dimensions, a vertical hue strip, and draggable frames.
+- Add a desktop and mobile Twitch canvas extension with identity sharing, shared account cooldowns, cookie-free sessions, and a CDN upload package.
+
 ## 21.12.2026
 - Make row hover tests discover rendered row bounds instead of relying on platform-specific font coordinates.
 
