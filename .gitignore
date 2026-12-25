@@ -22,6 +22,7 @@ _*
 *.json
 *.html
 !shared/ws-schema.json
+!static/privacy/index.html
 .eslintcache
 *.zip
 .idea/
