@@ -26,6 +26,8 @@ import { messages } from './messages';
 import { logout } from './logout';
 import { stats } from './stats';
 import { getStreamFrame } from './stream';
+import { twitchSession, twitchPixel } from './twitch';
+import { isTwitchOrigin } from '../utils/twitchTransport';
 
 const {
 	server: {
@@ -82,7 +84,7 @@ const checkAccessWrapper = (
 };
 
 const getCanvasImage = (req: IncomingMessage, res: ServerResponse) => {
-	res.writeHead(200, { 'Content-Type': 'image/png' });
+	res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
 	res.end(getCanvas()?.toBuffer());
 };
 
@@ -97,6 +99,8 @@ const getInfo = (req: IncomingMessage, res: ServerResponse) => {
 };
 
 const routes: Record<string, any> = {
+	'/twitch/session': twitchSession,
+	'/twitch/pix': twitchPixel,
 	'/start': start,
 	'/pix': checkAccessWrapper(pix),
 	'/chat': checkAccessWrapper(chat, true),
@@ -112,6 +116,7 @@ export const webServerHandler = async (req: IncomingMessage, res: ServerResponse
 	let _origin = origin;
 	
 	if (
+		isTwitchOrigin(req.headers.origin) ||
 		originAlias.includes(req.headers['origin']) ||
 		anyOriginEndpoints.includes(req.url)
 	) {
@@ -119,6 +124,7 @@ export const webServerHandler = async (req: IncomingMessage, res: ServerResponse
 	}
 
 	res.setHeader('Access-Control-Allow-Origin', _origin);
+	res.setHeader('Vary', 'Origin');
 	res.setHeader('Access-Control-Allow-Credentials', 'true');
 	res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Cookie');
 	res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, PATCH, DELETE');

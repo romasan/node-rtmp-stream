@@ -1,3 +1,4 @@
+import { recordAdminAction } from '../../utils/adminActions';
 import { IncomingMessage, ServerResponse } from 'http';
 import { getPostPayload } from '../../helpers';
 import { ban as banTool } from '../../utils/bans';
@@ -10,6 +11,7 @@ export const ban = async (req: IncomingMessage, res: ServerResponse) => {
 		if (time !== undefined && (!Number.isFinite(time) || time < 0)) throw new Error('Invalid ban duration');
 
 		banTool(type, value, time && (Date.now() + time));
+		recordAdminAction(req, 'ban', { type, value, duration: time || null });
 
 		res.writeHead(200, { 'Content-Type': 'text/plain' });
 		res.end('ok');

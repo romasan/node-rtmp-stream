@@ -36,4 +36,8 @@ tmp/
 !shared/constants.json
 !apps/server/config.example.json
 !tools/episodeAnimation.example.json
+!apps/twitch/index.html
+!apps/twitch/package.json
+/apps/twitch/dist/
+/apps/twitch/generated/
 .reanimate/

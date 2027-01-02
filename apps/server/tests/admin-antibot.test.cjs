@@ -1,3 +1,4 @@
+require('../../../tools/register-typescript');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -19,6 +20,9 @@ function response() {
 test('admin routing never exposes antibot without both a valid session and moderator rights', async () => {
     let called = 0, session = false, admin = false;
     const router = load('../api/admin/index.ts', name => {
+        if (name === '../../utils/canvasMaintenance') return require('../utils/canvasMaintenance');
+        if (name === '../../constants/moderation') return require('../constants/moderation');
+        if (name === '../../utils/auth') return { getAdminAccess: () => ({ administrator: true, permissions: [] }) };
         if (name === '../../utils') return { getToken: () => 'session', checkSession: () => session, checkIsAdmin: () => admin };
         if (name === './antibot') return { antibot: () => { called++; } };
         return {};
@@ -36,6 +40,7 @@ test('admin routing never exposes antibot without both a valid session and moder
 test('GET only reads antibot state; explicit commands validate methods and payloads', async () => {
     const calls = [];
     const handler = load('../api/admin/antibot.ts', name => {
+        if (name === '../../utils/adminActions') return { recordAdminAction() {} };
         if (name === '../../helpers') return { getPostPayload: req => req.payload };
         if (name === '../../utils/auth') return { getAuthID: () => 'twitch:admin' };
         if (name === '../../utils/sessions') return { getToken: () => 'session' };

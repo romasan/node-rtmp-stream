@@ -1,3 +1,8 @@
+import { rollback, previewRollback } from './rollback';
+import { beginAdminWrite, isCanvasMaintenance } from '../../utils/canvasMaintenance';
+import { access, moderation, actions } from './moderation';
+import { getAdminAccess } from '../../utils/auth';
+import { adminRouteBlocks } from '../../constants/moderation';
 import { IncomingMessage, ServerResponse } from 'http';
 import {
 	getStats,
@@ -35,7 +40,8 @@ const getHistory = (req: IncomingMessage, res: ServerResponse) => {
 	res.end(JSON.stringify(getStats().history));
 };
 
-let routes: Record<string, any> = {
+const routes: Record<string, any> = {
+	access, moderation, actions, rollback, 'rollback.png': previewRollback,
 	'antibot': antibot,
 	'stats': stats,
 	'streamSettings': streamSettings,
@@ -73,12 +79,14 @@ const index = async (req: IncomingMessage, res: ServerResponse, {
 }) => {
 	const token = getToken(req);
 
-	if (
-		!checkSession(token) ||
-		!checkIsAdmin(token)
-	) {
-		getInfo(req, res);
-
+	if (!checkSession(token)) {
+		res.writeHead(401, { 'Content-Type': 'application/json' });
+		res.end(JSON.stringify({ error: 'Сессия истекла.' }));
+		return;
+	}
+	if (!checkIsAdmin(token) && req.url?.split('?')[0] !== '/admin/access') {
+		res.writeHead(403, { 'Content-Type': 'application/json' });
+		res.end(JSON.stringify({ error: 'Нет доступа к админке.' }));
 		return;
 	}
 
@@ -86,8 +94,27 @@ const index = async (req: IncomingMessage, res: ServerResponse, {
 		?.replace('/admin/', '')
 		?.split(/[?\/]+/ig)[0] as string;
 
-	if (routes[reqUrl]) {
-		await routes[reqUrl](req, res);
+	const rights = getAdminAccess(token);
+	const block = adminRouteBlocks[reqUrl];
+	const readDependency = req.method === 'GET' && (
+		(reqUrl === 'expand' && rights.permissions.some(key => ['stats', 'fill', 'maps'].includes(key))) ||
+		(reqUrl === 'user' && rights.permissions.some(key => ['stats', 'pixel', 'antibot', 'bans'].includes(key)))
+	);
+	if (reqUrl !== 'access' && !rights.administrator && !readDependency && (!block || !rights.permissions.includes(block))) {
+		res.writeHead(403, { 'Content-Type': 'application/json' });
+		res.end(JSON.stringify({ error: 'Нет доступа к разделу.' }));
+		return;
+	}
+
+	if (Object.prototype.hasOwnProperty.call(routes, reqUrl)) {
+        const mutation = req.method !== 'GET' && reqUrl !== 'rollback';
+        if (isCanvasMaintenance() && req.method !== 'GET') {
+            res.writeHead(409, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Полотно обновляется. Дождитесь завершения.' }));
+            return;
+        }
+        const release = mutation ? beginAdminWrite() : () => {};
+        try { await routes[reqUrl](req, res); } finally { release(); }
 
 		return;
 	}

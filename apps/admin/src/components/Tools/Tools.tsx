@@ -1,4 +1,9 @@
-import React, { FC, useState, useRef, useContext } from 'react';
+import { Rollback } from './components/Rollback/Rollback';
+import { Moderation } from './components/Moderation/Moderation';
+import { ActionLog } from './components/Moderation/ActionLog';
+import { moderationRequest } from './components/Moderation/api';
+import { ModerationBlock } from '../../../../server/constants/moderation';
+import React, { FC, useState, useRef, useContext, useEffect } from 'react';
 
 import cn from 'classnames';
 
@@ -69,7 +74,25 @@ export const Tools: FC<Props> = ({
 	const isMobile = useMobileLayout();
 	const { anchorRef, draggableRef } = useDraggable({ x: 2, y: 55, hoisting: false });
 
+	const [access, setAccess] = useState<{ administrator: boolean; permissions: ModerationBlock[] }>({ administrator: false, permissions: [] });
+	const [accessError, setAccessError] = useState('');
+	useEffect(() => {
+		let active = true;
+		const refresh = async () => {
+			try {
+				const rights = await moderationRequest('access');
+				if (active) { setAccess(rights); setAccessError(''); }
+			} catch {
+				if (active) { setAccess({ administrator: false, permissions: [] }); setAccessError('Не удалось проверить права доступа.'); }
+			}
+		};
+		void refresh();
+		const timer = setInterval(refresh, 15000);
+		return () => { active = false; clearInterval(timer); };
+	}, []);
+	const allowed = (block: ModerationBlock) => access.administrator || access.permissions.includes(block);
 	const [opened, setOpened] = useState('stats');
+	useEffect(() => { setOpened(''); }, [JSON.stringify(access)]);
 	const [expandWindow, setExpandWindow] = useState(true);
 	const [wideWindow, setWideWindow] = useState(!isMobile);
 	const renderRef = useRef(null);
@@ -120,70 +143,28 @@ export const Tools: FC<Props> = ({
 						{expandWindow && (
 							<div className={s.columns}>
 								<div className={s.leftSide}>
-									<Stats userInfo={userInfo} onHighlightPixel={onHighlightPixel} />
-									<Metrics />
-									<Stream />
-									<PixelStats coord={coord} />
-									<Maps canvas={canvas} />
-									<FillSquare
+									{accessError && <p role="alert">{accessError}</p>}
+									{allowed('stats') && <Stats userInfo={userInfo} onHighlightPixel={onHighlightPixel} />}
+									{allowed('metrics') && <Metrics />}
+									{allowed('stream') && <Stream />}
+									{allowed('pixel') && <PixelStats coord={coord} canBan={allowed('bans')} />}
+									{allowed('maps') && <Maps canvas={canvas} />}
+									{allowed('fill') && <FillSquare
 										canvas={canvas}
 										expand={expand}
 										range={range}
 										color={color}
 										setCanvasMode={setCanvasMode}
-									/>
-									<Bans />
-									<AntiBot onHighlightPixel={onHighlightPixel} />
-									<Chat />
-									<Countdown />
-									<Expand />
-									<Block title="🚧 Откат полотна к состоянию">
-										<div>[TODO]</div>
-										<div>
-											<label>
-												<input type="checkbox" />
-												lock canvas
-											</label>
-										</div>
-										<div>
-											<button>Предпросмотр без забаненных</button>
-										</div>
-										<div>
-											<button>RELOAD ALL (WAWE)</button>
-										</div>
-									</Block>
-									<Final />
-									<Block title="🚧 Лог действий">
-										<div>[TODO]</div>
-										<div>
-											<table border={1} className={s.list}>
-												<tr>
-													<td>User</td>
-													<td>Action</td>
-													<td>Details</td>
-													<td>Time</td>
-												</tr>
-												<tr>
-													<td>👑 Admin</td>
-													<td>Ban (temporary)</td>
-													<td><a href="#">fucker123</a> until 31.12.2099 23.59</td>
-													<td>01.01.2026 15.35</td>
-												</tr>
-												<tr>
-													<td>👷 SimpleGuy</td>
-													<td>remove message</td>
-													<td>from <a href="#">fucker123</a> at 31.12.2099 23.59</td>
-													<td>01.01.2026 14.05</td>
-												</tr>
-												<tr>
-													<td>👑 Admin</td>
-													<td>Draw square</td>
-													<td>[ -109:-25 - -89:-9 ] black, total 320 pix</td>
-													<td>01.01.2026 00.35</td>
-												</tr>
-											</table>
-										</div>
-									</Block>
+									/>}
+									{allowed('bans') && <Bans />}
+									{allowed('antibot') && <AntiBot onHighlightPixel={onHighlightPixel} />}
+									{allowed('chat') && <Chat />}
+									{allowed('countdown') && <Countdown />}
+									{allowed('expand') && <Expand />}
+									{access.administrator && <Moderation />}
+									{allowed('history') && <ActionLog />}
+									{allowed('rollback') && <Rollback canvas={canvas} />}
+									{access.administrator && <Final />}
 								</div>
 								{wideWindow && (
 									<Content />

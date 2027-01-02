@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>PIXEL BATTLE</title>
+    <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
+    <link rel="stylesheet" href="src/style.css">
+    <script type="module" src="src/app.js"></script>
+</head>
+<body>
+    <button id="play" type="button">Играть</button>
+    <main id="game" hidden aria-label="Пиксель Батл">
+        <canvas id="field" aria-label="Общее полотно Pixel Battle"></canvas>
+        <nav id="controls" aria-label="Управление полотном">
+            <button id="zoom-in" type="button" aria-label="Увеличить масштаб">+</button>
+            <button id="zoom-out" type="button" aria-label="Уменьшить масштаб">−</button>
+            <button id="collapse" type="button">Свернуть</button>
+        </nav>
+        <div id="status" role="status" aria-live="polite">Подключение…</div>
+        <button id="retry" type="button" hidden>Повторить подключение</button>
+        <aside id="pixel" hidden aria-label="Информация о пикселе"></aside>
+        <div id="bottom">
+            <button id="confirm" type="button" hidden>Поставить пиксель</button>
+            <div id="cooldown" hidden><div id="cooldown-fill"></div><span id="cooldown-text"></span></div>
+            <section id="palette" class="skin-frame" aria-label="Палитра">
+                <div id="palette-grip" aria-hidden="true" title="Перетащить палитру"></div>
+                <div id="selection-well"><button id="selected" type="button" aria-label="Изменить выбранный цвет"></button></div>
+                <div id="swatches" role="group" aria-label="Цвета"><button id="add-color" type="button" aria-label="Добавить цвет"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><path d="M12 24c6.627 0 12-5.373 12-12S18.627 0 12 0 0 5.373 0 12s5.373 12 12 12m1.09-16.91a1.09 1.09 0 1 0-2.18 0v3.82H7.09a1.09 1.09 0 0 0 0 2.18h3.82v3.82a1.09 1.09 0 0 0 2.18 0v-3.82h3.82a1.09 1.09 0 0 0 0-2.18h-3.82z" style="fill-rule:evenodd" fill="currentColor" /></svg></button></div>
+            </section>
+        </div>
+        <div id="identity-backdrop" hidden aria-hidden="true"></div>
+        <section id="color-dialog" class="window skin-frame" role="dialog" aria-modal="true" aria-labelledby="color-title" hidden>
+            <header><span class="header-stripe"></span><h1 id="color-title">Цвет</h1><span class="header-stripe"></span></header>
+            <button id="color-close" class="window-close" type="button" aria-label="Закрыть выбор цвета"></button>
+            <div class="window-body color-body">
+                <div id="saturation-well" class="skin-well"><canvas id="saturation" width="192" height="182" aria-label="Насыщенность и яркость"></canvas></div>
+                <div id="hue-well" class="skin-well"><input id="hue" type="range" min="0" max="360" step="any" value="0" aria-label="Оттенок"></div>
+                <span id="hue-marker" aria-hidden="true"></span>
+                <div class="color-values">
+                    <div id="color-preview" class="skin-well" aria-label="Выбранный цвет"></div>
+                    <label for="hex">Цвет:</label>
+                    <div class="skin-well hex-well"><input id="hex" type="text" maxlength="7" pattern="#[0-9a-fA-F]{6}" value="#ff0000" required spellcheck="false" aria-label="HEX"></div>
+                    <button id="eyedropper" type="button" aria-label="Пипетка" title="Пипетка"></button>
+                </div>
+                <div class="actions color-actions"><button id="color-save" type="button">OK</button><button id="color-cancel" type="button">Отмена</button><button id="color-delete" type="button">Удалить</button></div>
+            </div>
+        </section>
+        <section id="identity" class="window skin-frame" role="dialog" aria-modal="true" aria-labelledby="identity-title" hidden>
+            <header><span class="header-stripe"></span><h1 id="identity-title">Участие в игре</h1><span class="header-stripe"></span></header>
+            <button id="identity-dismiss" class="window-close" type="button" aria-label="Закрыть подтверждение входа"></button>
+            <div class="window-body">
+                <div class="skin-well identity-content"><p id="identity-message">Чтобы рисовать под своим ником и использовать общий кулдаун с сайтом, разрешите Twitch передать игре ваш ID.</p></div>
+                <div class="actions"><button id="share" type="button">Разрешить в Twitch</button><button id="identity-close" type="button">Позже</button></div>
+            </div>
+        </section>
+    </main>
+    <noscript>Для игры включите JavaScript.</noscript>
+</body>
+</html>

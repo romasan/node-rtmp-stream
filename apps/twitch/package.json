@@ -1,0 +1,9 @@
+{
+  "name": "@pixelbattle/twitch",
+  "version": "0.1.0",
+  "private": true,
+  "browsers": ["Chrome >= 100", "Firefox >= 100", "Safari >= 15"],
+  "targets": {
+    "default": { "includeNodeModules": true }
+  }
+}

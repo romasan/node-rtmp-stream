@@ -20,6 +20,7 @@ import { getValue } from './values';
 import { placePixel } from './placePixel';
 import { Log } from './log';
 import { encodeWsMessage, decodeWsMessage } from './wsProtocol';
+import { consumeTwitchTicket, isTwitchOrigin } from './twitchTransport';
 
 const {
 	server: {
@@ -280,12 +281,19 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 
 	webServer.listen(port, 'localhost');
 
-	wss = new WebSocket.Server({ server: webServer, maxPayload: 16 * 1024 });
+	wss = new WebSocket.Server({ server: webServer, maxPayload: 16 * 1024,
+		handleProtocols: protocols => protocols.has('pixelbattle-twitch') ? 'pixelbattle-twitch' : (protocols.values().next().value || false),
+	});
 
 	wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+		const twitchTicket = consumeTwitchTicket(req);
+		if (twitchTicket === null) {
+			ws.close(1008, 'Invalid Twitch ticket');
+			return;
+		}
 		const token = getToken(req);
 		const requestOrigin = req.headers.origin;
-		if (requestOrigin && requestOrigin !== origin && requestOrigin !== siteOrigin && !originAlias.includes(requestOrigin)) {
+		if (requestOrigin && requestOrigin !== origin && requestOrigin !== siteOrigin && !originAlias.includes(requestOrigin) && !isTwitchOrigin(requestOrigin)) {
 			Log('Error: WebSocket origin not allowed', requestOrigin);
 			ws.close(1008, 'Origin not allowed');
 			return;
@@ -324,6 +332,8 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 		(ws as any)._ip = ip;
 		(ws as any)._token = token;
 		(ws as any)._lastActivity = Date.now();
+		const twitchExpiry = twitchTicket ? setTimeout(() => ws.close(1008, 'Twitch authorization expired'),
+			Math.min(2_147_483_647, Math.max(0, twitchTicket.authExpires - Date.now()))) : undefined;
 
 		// Добавляем соединение в систему отслеживания IP
 		if (ipKey) {
@@ -342,6 +352,7 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 		});
 
 		ws.on('close', () => {
+			if (twitchExpiry) clearTimeout(twitchExpiry);
 			// Удаляем соединение при закрытии
 			if (ipKey) {
 				removeIPConnection(ipKey, token);
@@ -361,6 +372,10 @@ export const initServer = (callback: (req: IncomingMessage, res: ServerResponse)
 		broadcastOnline();
 
 		ws.on('message', (buf: Buffer, isBinary: boolean) => {
+			if (twitchTicket && Date.now() >= twitchTicket.authExpires) {
+				ws.close(1008, 'Twitch authorization expired');
+				return;
+			}
 			if (isBinary && buf.length === 1 && buf[0] === 6) {
 				ws.send(Buffer.from([7]));
 

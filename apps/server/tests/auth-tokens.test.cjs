@@ -1,3 +1,4 @@
+require('../../../tools/register-typescript');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,6 +17,7 @@ function makeAuth() {
     exports, Buffer, Date, URL, console,
     require: (name) => {
       switch (name) {
+        case '../constants/moderation': return require('../constants/moderation');
         case './db/state': return { getStateDatabase: () => ({ read: () => ({}), write: (name, data) => writes.push(JSON.stringify(data)), saveLogout: (data) => writes.push(JSON.stringify(data)) }) };
         case '../repoRoot': return { repoRoot: '/test' };
         case 'fs': return {

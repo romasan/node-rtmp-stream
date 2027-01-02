@@ -1,3 +1,4 @@
+import { moderationBlocks, ModerationBlock } from '../constants/moderation';
 /**
  * управление авторизированными пользователми
  */
@@ -139,32 +140,47 @@ if (_moderators.some(Boolean) && !_moderatorIds.length) {
 	Log('Warning: moderatorNicks matches a mutable Twitch display name; set moderatorIds instead');
 }
 
-// TODO roles
-export const checkIsAdmin = (token: string) => {
+export const checkIsAdministrator = (token: string) => {
 	const user = getUserByToken(token);
-
-	// admin
-	if (Boolean(user) && Boolean(adminEmail) && user?._authType === 'twitch' && user?.data?.[0]?.email === adminEmail) {
-		return true;
-	}
-
-	// moderator by immutable Twitch user id
-	if (Boolean(user) && user?._authType === 'twitch' && _moderatorIds.includes(String(user?.data?.[0]?.id))) {
-		return true;
-	}
-
-	// moderator by display name (legacy, mutable — prefer moderatorIds)
-	if (Boolean(user) && _moderators.some(Boolean) && _moderators.includes(user?._authType === 'twitch' && user?.data?.[0]?.display_name)) {
-		return true;
-	}
-
-	// local (dev) admin
-	if (Boolean(user) && user?._authType === 'local' && user?.role === 'admin') {
-		return true;
-	}
-
-	return false;
+	return Boolean(user && (
+		(adminEmail && user._authType === 'twitch' && user.data?.[0]?.email === adminEmail) ||
+		(user._authType === 'local' && user.role === 'admin')
+	));
 };
+
+export const getModeratorEntries = (): Record<string, { name: string; permissions: ModerationBlock[]; disabled?: boolean }> => {
+	const legacy: Record<string, { name: string; permissions: ModerationBlock[] }> = Object.create(null);
+	for (const id of _moderatorIds) legacy[`twitch:${id}`] = { name: `twitch:${id}`, permissions: Object.keys(moderationBlocks) as ModerationBlock[] };
+	for (const [id, raw] of Object.entries(users.authorized)) {
+		const user = _parseUserData(raw);
+		if (user?.area === 'twitch' && (_moderatorIds.includes(String(user.id)) || _moderators.includes(user.name))) {
+			legacy[id] = { name: user.name, permissions: Object.keys(moderationBlocks) as ModerationBlock[] };
+		}
+	}
+	return { ...legacy, ...database.read('moderation').accounts };
+};
+
+export const getAdminAccess = (token: string): { administrator: boolean; permissions: ModerationBlock[] } => {
+	if (checkIsAdministrator(token)) return { administrator: true, permissions: Object.keys(moderationBlocks) as ModerationBlock[] };
+	const user = _parseUserData(getUserByToken(token));
+	const id = user && `${user.area}:${user.id}`;
+	const entries = database.read('moderation').accounts || {};
+	if (id && Object.prototype.hasOwnProperty.call(entries, id)) {
+		return { administrator: false, permissions: entries[id].disabled ? [] : entries[id].permissions };
+	}
+	const legacy = user?.area === 'twitch' && (_moderatorIds.includes(String(user.id)) || _moderators.includes(user.name));
+	return { administrator: false, permissions: legacy ? Object.keys(moderationBlocks) as ModerationBlock[] : [] };
+};
+
+export const checkIsAdmin = (token: string) => {
+	const access = getAdminAccess(token);
+	return access.administrator || access.permissions.length > 0;
+};
+
+export const getModerationUsers = () => Object.entries(users.authorized).flatMap(([id, raw]) => {
+	const user = _parseUserData(raw);
+	return user ? [{ id, name: user.name }] : [];
+});
 
 export const getUserByToken = (token: string) => {
 	const authId = users.sessions[token] || token;

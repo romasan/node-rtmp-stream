@@ -225,9 +225,9 @@ export function createAnalysis() {
 export function parsePixelLine(line: string, lineNumber?: number): AnalysisEvent | null {
     const fields = line.split(';');
     const [time, service, x, y, color, uuid, ip, ...nick] = fields;
-    if (fields.length < 8 || !/^\d+$/.test(time) || !Number.isSafeInteger(Number(time)) ||
+    if (fields.length < 7 || !/^\d+$/.test(time) || !Number.isSafeInteger(Number(time)) ||
         !/^-?\d+$/.test(x) || !/^-?\d+$/.test(y) || !Number.isSafeInteger(Number(x)) || !Number.isSafeInteger(Number(y)) ||
-        !/^#[0-9a-f]{6}$/i.test(color) || !service || !uuid) return null;
+        !/^#[0-9a-f]{6}$/i.test(color) || !uuid) return null;
     return { timestamp: Number(time), service, x: Number(x), y: Number(y), color, uuid, ip, nickname: nick.join(';'), line: lineNumber };
 }
 

@@ -14,3 +14,9 @@ for (const status of ['ok', 'fail', 'skip', 'await', 'paused', 'timeout']) {
       { event: 'placePixelResult', payload: { requestId: 7, status } });
   });
 }
+
+
+test('cleanup broadcasts a full canvas reload even when geometry did not change', () => {
+  const payload = { width: 4, height: 3, shiftX: -1, shiftY: 2, colorScheme: 'COLORS_1' };
+  assert.deepEqual(decodeWsMessage(encodeWsMessage('reloadCanvas', payload)), { event: 'reloadCanvas', payload });
+});

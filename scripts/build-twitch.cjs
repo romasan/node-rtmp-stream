@@ -1,0 +1,30 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const root = path.resolve(__dirname, '..');
+const app = path.join(root, 'apps/twitch');
+const output = path.join(app, 'dist');
+const { colorSchemes } = require('../tools/loadColorSchemes');
+fs.mkdirSync(path.join(app, 'generated'), { recursive: true });
+fs.writeFileSync(path.join(app, 'generated/palette.json'), JSON.stringify({ colorSchemes }));
+fs.rmSync(output, { recursive: true, force: true });
+const build = spawnSync(process.execPath, [require.resolve('parcel/lib/bin.js'), 'build', path.join(app, 'index.html'),
+    '--dist-dir', output, '--public-url', './', '--no-optimize', '--no-source-maps', '--no-cache', '--no-autoinstall'], { cwd: root, stdio: 'inherit' });
+if (build.error) throw build.error;
+if (build.status !== 0) process.exit(build.status || 1);
+// Twitch requires readable JavaScript and all client assets in the submitted ZIP.
+const html = fs.readFileSync(path.join(output, 'index.html'), 'utf8');
+if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html)) throw new Error('Inline scripts violate Twitch CSP');
+fs.copyFileSync(path.join(output, 'index.html'), path.join(output, 'mobile.html'));
+const configTemplate = fs.readFileSync(path.join(app, 'config.html'), 'utf8');
+if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(configTemplate)) throw new Error('Inline scripts violate Twitch CSP');
+fs.copyFileSync(path.join(app, 'config.html'), path.join(output, 'config.html'));
+const files = fs.readdirSync(output);
+const total = files.reduce((sum, file) => sum + fs.statSync(path.join(output, file)).size, 0);
+if (total > 1024 * 1024) throw new Error(`Mobile assets exceed the 1 MB budget (${total} bytes)`);
+const zip = path.join(app, 'twitch-extension.zip');
+fs.rmSync(zip, { force: true });
+const archive = spawnSync('zip', ['-q', '-r', zip, '.'], { cwd: output, stdio: 'inherit' });
+if (archive.error) throw archive.error;
+if (archive.status !== 0) process.exit(archive.status || 1);
+console.log(`Twitch assets: ${total} bytes. Upload ${path.relative(root, zip)}`);

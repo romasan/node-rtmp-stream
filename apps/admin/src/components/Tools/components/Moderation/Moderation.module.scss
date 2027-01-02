@@ -1,0 +1,16 @@
+@use '../../../../styles/gui' as gui;
+.root {
+    @include gui.controls;
+    display: grid;
+    gap: 8px;
+    label { display: block; }
+    input[list] { display: block; width: 100%; }
+    fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px; border: 1px solid var(--gui-border); }
+    ul { padding: 0; list-style: none; }
+    li { border-top: 1px solid var(--gui-border); padding: 8px 0; overflow-wrap: anywhere; }
+    p { margin: 4px 0; }
+    [role='alert'] { color: #ffb4b4; }
+    table { width: 100%; text-align: left; }
+    td, th { vertical-align: top; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: inherit; }
+}

@@ -1,5 +1,23 @@
 # Changelog
 
+## 02.01.2027
+- Add nickname, IP, and combined quick bans to pixel inspection with separate active ban statuses and per-action feedback.
+- Upgrade legacy pixel_accounts tables on startup so existing local databases no longer break `npm run dev`.
+- Move pause controls to canvas rollback and add banned-pixel previews, backed-up history cleanup, canvas/statistics rebuilds, and live snapshot reloads.
+- Add moderator management with per-user block permissions and a persistent admin action log for bans, canvas edits, cooldowns, fills, and other manual changes.
+
+## 25.12.2026
+- Add a public Twitch privacy policy page at /privacy/ and document the extension review submission fields.
+
+## 24.12.2026
+- Add the Twitch extension config page to the CDN package so the console configuration path no longer returns 404.
+- Document the TCP MTU probing requirement for Twitch extension clients behind reduced-MTU proxies.
+- Fix the Twitch extension connection failure caused by calling native fetch with a non-global receiver.
+
+## 23.12.2026
+- Match Twitch palette and dialogs to the website with original skin artwork, exact dimensions, a vertical hue strip, and draggable frames.
+- Add a desktop and mobile Twitch canvas extension with identity sharing, shared account cooldowns, cookie-free sessions, and a CDN upload package.
+
 ## 21.12.2026
 - Make row hover tests discover rendered row bounds instead of relying on platform-specific font coordinates.
 

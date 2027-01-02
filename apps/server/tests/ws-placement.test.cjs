@@ -7,7 +7,7 @@ const ts = require('typescript');
 require('ts-node').register({ transpileOnly: true, compilerOptions: { module: 'commonjs' } });
 const protocol = require('../utils/wsProtocol.ts');
 
-function fixture(serverOverrides = {}, validSession = true, withPlacement = false) {
+function fixture(serverOverrides = {}, validSession = true, withPlacement = false, twitchTransport = {}) {
   let server;
   let now = 1000;
   class Clock extends Date { static now() { return now; } }
@@ -23,6 +23,7 @@ function fixture(serverOverrides = {}, validSession = true, withPlacement = fals
     return exports;
   }
   const auth = load('../utils/auth.ts', {
+    '../constants/moderation': require('../constants/moderation'),
     './db/state': { getStateDatabase: () => require('./helpers/memory-state.cjs')() },
     '../repoRoot': { repoRoot: '/test' },
     fs: { existsSync: () => false, createWriteStream: () => ({ write() {} }), writeFile() {}, statSync: () => ({ mtimeMs: 0 }) },
@@ -59,10 +60,11 @@ function fixture(serverOverrides = {}, validSession = true, withPlacement = fals
     close(code, reason) { this.closeCode = code; this.closeReason = reason; this.readyState = 3; }
   }
   const dependencies = {
+    './twitchTransport': { consumeTwitchTicket: () => undefined, isTwitchOrigin: () => false, ...twitchTransport },
     ws: { Server, OPEN: 1 }, fs: {}, https: {},
     http: { createServer: () => Object.assign(new EventEmitter(), { listen() {} }) },
     './countdown': withPlacement ? cooldown : { getCountdown: () => 0 }, '../helpers': ipExports,
-    './sessions': { getToken: req => req.headers.cookie, checkSession: token => Boolean(token) && validSession },
+    './sessions': { getToken: req => req.headers.authorization?.split(' ')[1] || req.headers.cookie, checkSession: token => Boolean(token) && validSession },
     './auth': auth,
     './expands': { getExpand: () => ({ width: 10, height: 10, shiftX: 0, shiftY: 0, colorScheme: 'test' }) }, './values': { getValue: () => false },
     './wsProtocol': protocol, './log': { Log() {} },
@@ -73,7 +75,7 @@ function fixture(serverOverrides = {}, validSession = true, withPlacement = fals
   const code = ts.transpileModule(fs.readFileSync(require.resolve('../utils/ws.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2016, esModuleInterop: true },
   }).outputText;
-  vm.runInNewContext(code, { exports, require: name => { assert.ok(name in dependencies, name); return dependencies[name]; }, Buffer, console, Date: Clock, URL, setInterval() {} });
+  vm.runInNewContext(code, { exports, require: name => { assert.ok(name in dependencies, name); return dependencies[name]; }, Buffer, console, Date: Clock, URL, setInterval() {}, setTimeout() {}, clearTimeout() {} });
   if (withPlacement) {
     dependencies['./placePixel'].placePixel = load('../utils/placePixel.ts', {
       '../helpers': { ...ipExports, checkStillTime: () => true },
@@ -381,4 +383,28 @@ test('text and ASCII digit heartbeats are not treated as binary ping', () => {
   socket.emit('message', Buffer.from('2'), false);
   socket.emit('message', Buffer.from('6'), false);
   assert.equal(socket.sent.length, 0);
+});
+
+test('Twitch ticket supplies handshake identity and permits the exact extension origin', () => {
+  const f = fixture({}, true, false, {
+    isTwitchOrigin: origin => origin === 'https://extension.ext-twitch.tv',
+    consumeTwitchTicket: req => {
+      delete req.headers.cookie;
+      req.headers.authorization = 'Bearer server-token';
+      return { token: 'server-token', authExpires: 6000 };
+    },
+  });
+  const client = f.connect('https://extension.ext-twitch.tv');
+  assert.equal(client.socket.closeCode, undefined);
+  client.socket.emit('message', Buffer.from(protocol.encodeWsMessage('placePixel', { x: 1, y: 2, color: 'red', requestId: 10 })), true);
+  assert.equal(f.calls[0][1], 'server-token');
+  f.advance(6000);
+  client.socket.emit('message', Buffer.from(protocol.encodeWsMessage('placePixel', { x: 1, y: 2, color: 'red', requestId: 11 })), true);
+  assert.equal(f.calls.length, 1);
+  assert.equal(client.socket.closeReason, 'Twitch authorization expired');
+});
+test('invalid Twitch tickets cannot fall back to a valid browser cookie', () => {
+  const f = fixture({}, true, false, { consumeTwitchTicket: () => null });
+  const client = f.connect();
+  assert.equal(client.socket.closeReason, 'Invalid Twitch ticket'); assert.equal(f.calls.length, 0);
 });
