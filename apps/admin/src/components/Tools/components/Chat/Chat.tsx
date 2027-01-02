@@ -10,7 +10,7 @@ const platformName = (area: string) => ({ steam: 'Steam', twitch: 'Twitch', disc
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Не удалось выполнить запрос. Попробуйте ещё раз.';
 const timeLabel = (time: number | null) => time === null ? 'Время неизвестно' : new Date(time).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
-export const Chat: FC = () => {
+export const Chat: FC<{ administrator: boolean }> = ({ administrator }) => {
 	const [messages, setMessages] = useState<ChatMessage[] | null>(null);
 	const [count, setCount] = useState(100);
 	const [query, setQuery] = useState('');
@@ -59,7 +59,7 @@ export const Chat: FC = () => {
 		setAuthorError('');
 	};
 	const mute = () => {
-		if (!nick.trim() || unavailable || editor) return;
+		if (!administrator || !nick.trim() || unavailable || editor) return;
 		void run({ kind: 'mute' }, async () => {
 			await muteAuthor(nick);
 			setNotice(`Мьют для «${nick}» добавлен.`);
@@ -84,13 +84,14 @@ export const Chat: FC = () => {
 		}, text => setRowError(text ? { id, text } : null));
 	};
 	const startEdit = (message: ChatMessage) => {
+		if (!administrator) return;
 		setEditor({ id: message.id, text: message.text, original: message.text });
 		setEditorError('');
 		setRowError(null);
 	};
 	const saveEdit = (event: FormEvent) => {
 		event.preventDefault();
-		if (!editor || !editor.text.trim() || editor.text === editor.original || unavailable) return;
+		if (!administrator || !editor || !editor.text.trim() || editor.text === editor.original || unavailable) return;
 		const change = editor;
 		void run({ kind: 'edit' }, async () => {
 			await editMessage(change.id, change.text);
@@ -101,7 +102,7 @@ export const Chat: FC = () => {
 	};
 	const publish = (event: FormEvent) => {
 		event.preventDefault();
-		if (!composer.trim() || unavailable || editor || confirmNick) return;
+		if (!administrator || !composer.trim() || unavailable || editor || confirmNick) return;
 		const text = composer.trim();
 		void run({ kind: 'send' }, async () => {
 			await sendMessage(text);
@@ -135,8 +136,8 @@ export const Chat: FC = () => {
 				: <section className={s.authorPanel} aria-label="Действия с автором">
 					<div className={s.panelTitle}><strong>Действия с автором</strong><button type="button" disabled={busy} onClick={() => { setAuthor(null); setConfirmNick(null); setAuthorError(''); }}>Закрыть</button></div>
 					<label htmlFor="chat-author">Никнейм<input id="chat-author" aria-label="Автор для модерации" autoComplete="off" spellCheck={false} value={author} disabled={busy || Boolean(editor)} onChange={event => chooseAuthor(event.target.value)} /></label>
-					<p className={s.hint}>В загруженном списке: {authorCount}. Мьют по нику, без срока.</p>
-					<div className={s.actions}><button type="button" disabled={!nick.trim() || unavailable || Boolean(editor) || Boolean(confirmNick)} onClick={mute}>{pending?.kind === 'mute' ? 'Мьют…' : 'Замьютить'}</button><button type="button" className={s.danger} disabled={!nick.trim() || unavailable || Boolean(editor) || Boolean(confirmNick)} onClick={() => { setConfirmNick(nick); setAuthorError(''); }}>Удалить историю автора</button></div>
+					<p className={s.hint}>В загруженном списке: {authorCount}. {administrator && 'Мьют по нику, без срока.'}</p>
+					<div className={s.actions}>{administrator && <button type="button" disabled={!nick.trim() || unavailable || Boolean(editor) || Boolean(confirmNick)} onClick={mute}>{pending?.kind === 'mute' ? 'Мьют…' : 'Замьютить'}</button>}<button type="button" className={s.danger} disabled={!nick.trim() || unavailable || Boolean(editor) || Boolean(confirmNick)} onClick={() => { setConfirmNick(nick); setAuthorError(''); }}>Удалить историю автора</button></div>
 					{confirmNick && <div className={s.confirmation} role="group" aria-label="Подтверждение удаления истории">
 						<strong>Удалить всю историю «{confirmNick}»?</strong>
 						<p>Будут удалены все сообщения с этим точным ником на всех площадках, включая сообщения вне загруженного списка. Отменить удаление нельзя.</p>
@@ -154,24 +155,24 @@ export const Chat: FC = () => {
 								<span className={s.platform} title={platformName(message.area)}>{platformName(message.area)}</span>
 								<time title={message.time === null ? undefined : new Date(message.time).toLocaleString('ru-RU')} dateTime={message.time === null ? undefined : new Date(message.time).toISOString()}>{timeLabel(message.time)}</time>
 							</header>
-							{editor?.id === message.id ? <form className={s.editor} onSubmit={saveEdit}>
+							{administrator && editor?.id === message.id ? <form className={s.editor} onSubmit={saveEdit}>
 								<label htmlFor="chat-edit-text">Текст сообщения</label>
 								<textarea id="chat-edit-text" aria-label="Текст редактируемого сообщения" rows={4} value={editor.text} disabled={busy} onChange={event => { const text = event.target.value; setEditor(previous => previous && ({ ...previous, text })); }} />
 								{editorError && <div className={s.error} role="alert">{editorError}</div>}
 								<div className={s.actions}><button type="submit" className={s.primary} disabled={unavailable || !editor.text.trim() || editor.text === editor.original}>{pending?.kind === 'edit' ? 'Сохранение…' : 'Сохранить'}</button><button type="button" disabled={busy} onClick={() => { setEditor(null); setEditorError(''); }}>Отмена</button></div>
 							</form> : <>
 								<p className={s.text}>{message.text}</p>
-								<div className={s.controls}><button type="button" disabled={unavailable || Boolean(editor) || Boolean(confirmNick)} onClick={() => startEdit(message)}>Изменить</button><button type="button" className={s.danger} disabled={unavailable || Boolean(editor) || Boolean(confirmNick)} onClick={() => remove(message.id)}>{pending?.kind === 'delete' && pending.id === message.id ? 'Удаление…' : 'Удалить'}</button></div>
+								<div className={s.controls}>{administrator && <button type="button" disabled={unavailable || Boolean(editor) || Boolean(confirmNick)} onClick={() => startEdit(message)}>Изменить</button>}<button type="button" className={s.danger} disabled={unavailable || Boolean(editor) || Boolean(confirmNick)} onClick={() => remove(message.id)}>{pending?.kind === 'delete' && pending.id === message.id ? 'Удаление…' : 'Удалить'}</button></div>
 								{rowError?.id === message.id && <div className={s.error} role="alert">{rowError.text}</div>}
 							</>}
 						</article>)}
 			</div>
-			<form className={s.composer} onSubmit={publish}>
+			{administrator && <form className={s.composer} onSubmit={publish}>
 				<label htmlFor="chat-admin-text">Сообщение администратора</label>
 				<textarea id="chat-admin-text" aria-label="Сообщение администратора" placeholder="Сообщение от Admin для всех участников…" rows={3} value={composer} disabled={pending?.kind === 'send'} onChange={event => setComposer(event.target.value)} />
 				{composerError && <div className={s.error} role="alert">{composerError}</div>}
 				<div className={s.composerFooter}><span>{composer.length} симв.</span><button type="submit" className={s.primary} disabled={!composer.trim() || unavailable || Boolean(editor) || Boolean(confirmNick)}>{pending?.kind === 'send' ? 'Отправка…' : 'Отправить'}</button></div>
-			</form>
+			</form>}
 		</div>
 	</Block>;
 };

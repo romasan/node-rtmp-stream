@@ -100,6 +100,12 @@ const index = async (req: IncomingMessage, res: ServerResponse, {
 		(reqUrl === 'expand' && rights.permissions.some(key => ['stats', 'fill', 'maps'].includes(key))) ||
 		(reqUrl === 'user' && rights.permissions.some(key => ['stats', 'pixel', 'antibot', 'bans'].includes(key)))
 	);
+	const adminOnlyChat = reqUrl === 'chat' && req.method !== 'GET' && req.method !== 'DELETE';
+	if (adminOnlyChat && !rights.administrator) {
+		res.writeHead(403, { 'Content-Type': 'application/json' });
+		res.end(JSON.stringify({ error: 'Отправлять и изменять сообщения может только администратор.' }));
+		return;
+	}
 	if (reqUrl !== 'access' && !rights.administrator && !readDependency && (!block || !rights.permissions.includes(block))) {
 		res.writeHead(403, { 'Content-Type': 'application/json' });
 		res.end(JSON.stringify({ error: 'Нет доступа к разделу.' }));

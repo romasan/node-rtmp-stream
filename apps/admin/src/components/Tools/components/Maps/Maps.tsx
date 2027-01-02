@@ -154,10 +154,6 @@ export const Maps: FC<Props> = ({
 					<option value={5 * day}>5 дней</option>
 					<option value={7 * day}>неделя</option>
 				</select>
-				#{timeValue}#
-			</div>
-			<div>
-				<button disabled>без учёта заблокированных</button>
 			</div>
 		</Block>
 	);

@@ -6,6 +6,9 @@
     gap: 4px 8px;
     span { overflow-wrap: anywhere; min-width: 0; }
     button { flex-shrink: 0; }
+    &:hover {
+        background: #303030;
+    }
 }
 .feedback { overflow-wrap: anywhere; }
 .feedback[role='alert'] { color: #ffb4b4; }

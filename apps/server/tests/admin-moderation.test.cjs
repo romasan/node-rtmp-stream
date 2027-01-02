@@ -123,6 +123,39 @@ test('every admin endpoint requires its assigned block and read dependencies do 
     assert.equal((await f.request('mod', 'pause', 'DELETE')).status, 403);
 });
 
+test('chat moderators can read and delete, while only administrators can publish and edit', async t => {
+    const f = fixture(t);
+    await f.request('admin', 'moderation', 'PUT', { id: 'discord:2', permissions: ['chat'] });
+    for (const method of ['GET', 'DELETE']) {
+        const before = f.calls.length;
+        assert.notEqual((await f.request('mod', 'chat', method)).status, 403);
+        assert.equal(f.calls.length, before + 1);
+        assert.equal(f.calls.at(-1), 'chat');
+    }
+    for (const method of ['POST', 'PATCH', 'PUT']) {
+        const before = f.calls.length;
+        assert.equal((await f.request('mod', 'chat', method)).status, 403);
+        assert.equal(f.calls.length, before);
+        assert.notEqual((await f.request('admin', 'chat', method)).status, 403);
+        assert.equal(f.calls.at(-1), 'chat');
+    }
+    await f.request('admin', 'moderation', 'PUT', { id: 'discord:2', permissions: ['stats'] });
+    for (const method of ['GET', 'DELETE', 'POST', 'PATCH']) assert.equal((await f.request('mod', 'chat', method)).status, 403);
+});
+
+test('audience access is separate from overview and permits session lookup without canvas access', async t => {
+    const f = fixture(t);
+    await f.request('admin', 'moderation', 'PUT', { id: 'discord:2', permissions: ['audience'] });
+    for (const route of ['onlineList', 'user?nick=Fox', 'user/token?query=session']) {
+        assert.notEqual((await f.request('mod', route)).status, 403);
+    }
+    assert.equal((await f.request('mod', 'stats')).status, 403);
+    assert.equal((await f.request('mod', 'expand')).status, 403);
+    await f.request('admin', 'moderation', 'PUT', { id: 'discord:2', permissions: ['stats'] });
+    assert.equal((await f.request('mod', 'onlineList')).status, 403);
+    assert.notEqual((await f.request('mod', 'user/token?query=session')).status, 403);
+});
+
 test('action log keeps actor identity, role and details, and paginates in reverse order after reopening', async t => {
     const f = fixture(t);
     for (let index = 0; index < 105; index++) f.audit.recordAdminAction({ token: 'admin' }, 'canvas.fill', { index, color: '#000000' });

@@ -11,10 +11,11 @@ interface Props {
 	coord: {
 		x: number;
 		y: number;
-	}
+	};
+	administrator: boolean;
 }
 
-export const PixelStats: FC<Props> = ({ coord, canBan = false }) => {
+export const PixelStats: FC<Props> = ({ coord, canBan = false, administrator }) => {
 	const [opened, setOpened] = useState(false);
 	const [stats, setStats] = useState<any>({});
 
@@ -124,74 +125,82 @@ export const PixelStats: FC<Props> = ({ coord, canBan = false }) => {
 	};
 	*/
 
-	const content = (typeof x === 'undefined') ? 'Не выбран пиксель' : (
-		<>
-			{stats.errors && stats.errors.length && stats.errors.map((text: string) => (
-				<div key={text}>{text}</div>
-			))}
-			<div>
-				Пиксель: {x}:{y} {stats.color || '...'} (X слоёв TODO)
-			</div>
-			<div>
-				{formatTime(Date.now() - stats.time)} назад
-			</div>
-            <div className={s.row}>
-                <span>Ник: &quot;{(currentPixel && stats.name) || '...'}&quot;</span>
-                <button type="button" disabled={unavailable || !hasNick} onClick={() => { void banAuthor('nick'); }}>Бан по нику</button>
-            </div>
-			<div>
-				TOKEN: {stats.uuid || '...'}
-			</div>
-			<div>
-				Первый вход: {time} назад
-			</div>
-            <div className={s.row}>
-                <span>IP: {ip || '...'} (City TODO)</span>
-                <button type="button" disabled={unavailable || !hasIP} onClick={() => { void banAuthor('ip'); }}>Бан по IP</button>
-            </div>
-            <div><button type="button" disabled={unavailable || !hasNick || !hasIP} onClick={() => { void banAuthor('both'); }}>Бан по IP и по нику</button></div>
-            {!canBan && <p>Для блокировки нужно право «Баны».</p>}
-            {banning && <p role="status">Применение бана…</p>}
-            {feedback && <p role={feedback.error ? 'alert' : 'status'} className={s.feedback}>{feedback.text}</p>}
-            <div aria-live="polite">
-                <div>Статус по нику: {!hasNick ? 'нет данных' : typeof stats.bans?.nick !== 'boolean' ? 'недоступен' : stats.bans.nick ? 'забанен' : 'не забанен'}</div>
-                <div>Статус по IP: {!hasIP ? 'нет данных' : typeof stats.bans?.ip !== 'boolean' ? 'недоступен' : stats.bans.ip ? 'забанен' : 'не забанен'}</div>
-            </div>
-			<div>
-				<button disabled>Все сессии этого юзера TODO</button>
-			</div>
-			<div>
-				<button disabled>Все IP этой сессии TODO</button>
-			</div>
-			<div>
-				<button disabled>Все IP этого юзера TODO</button>
-			</div>
-			<div>
-				<button disabled>Сессии с этим IP TODO</button>
-			</div>
-			<div>
-				<button disabled>Заблокировать по сессии TODO</button>
-			</div>
-			<div>
-				<button disabled>Таймаут TODO</button>
-				<select>
-					<option>полчаса</option>
-					<option>час</option>
-					<option>3 часа</option>
-					<option>сутки</option>
-					<option>неделя</option>
-				</select>
-			</div>
-			<div>
-				<button disabled>Выставить КД</button>
-				<input size={6} />
-			</div>
-		</>
-	);
+	const getContent = () => {
+		if (typeof x === 'undefined') return 'Не выбран пиксель';
+		if (!stats?.time) return 'Пустой пиксель';
+		return (
+			<>
+				{stats.errors && stats.errors.length && stats.errors.map((text: string) => (
+					<div key={text}>{text}</div>
+				))}
+				<div className={s.row}>
+					Пиксель: {x}:{y} {stats.color || '...'} (X слоёв TODO)
+				</div>
+				<div className={s.row}>
+					{formatTime(Date.now() - stats.time)} назад
+				</div>
+				<div className={s.row}>
+					<span>Ник: &quot;{(currentPixel && stats.name) || '...'}&quot;</span>
+					<button type="button" disabled={unavailable || !hasNick} onClick={() => { void banAuthor('nick'); }}>Бан по нику</button>
+				</div>
+				{Boolean(administrator) && (
+					<div className={s.row}>
+						Сессия: {stats.uuid || '...'}
+					</div>
+				)}
+				<div className={s.row}>
+					Первый вход: {time} назад
+				</div>
+				<div className={s.row}>
+					<span>IP: {ip || '...'} (Geo TODO)</span>
+					<button type="button" disabled={unavailable || !hasIP} onClick={() => { void banAuthor('ip'); }}>Бан по IP</button>
+				</div>
+				<div className={s.row}>
+					<button type="button" disabled={unavailable || !hasNick || !hasIP} onClick={() => { void banAuthor('both'); }}>Бан по IP и по нику</button>
+				</div>
+				{!canBan && <p>Для блокировки нужно право «Баны».</p>}
+				{banning && <p role="status">Применение бана…</p>}
+				{feedback && <p role={feedback.error ? 'alert' : 'status'} className={s.feedback}>{feedback.text}</p>}
+				<div aria-live="polite">
+					<div>Статус по нику: {!hasNick ? 'нет данных' : typeof stats.bans?.nick !== 'boolean' ? 'недоступен' : stats.bans.nick ? 'забанен' : 'не забанен'}</div>
+					<div>Статус по IP: {!hasIP ? 'нет данных' : typeof stats.bans?.ip !== 'boolean' ? 'недоступен' : stats.bans.ip ? 'забанен' : 'не забанен'}</div>
+				</div>
+				<div>
+					<button disabled>Все сессии этого юзера TODO</button>
+				</div>
+				<div>
+					<button disabled>Все IP этой сессии TODO</button>
+				</div>
+				<div>
+					<button disabled>Все IP этого юзера TODO</button>
+				</div>
+				<div>
+					<button disabled>Сессии с этим IP TODO</button>
+				</div>
+				<div>
+					<button disabled>Заблокировать по сессии TODO</button>
+				</div>
+				<div>
+					<button disabled>Таймаут TODO</button>
+					<select>
+						<option>полчаса</option>
+						<option>час</option>
+						<option>3 часа</option>
+						<option>сутки</option>
+						<option>неделя</option>
+					</select>
+				</div>
+				<div>
+					<button disabled>Выставить КД</button>
+					<input size={6} />
+				</div>
+			</>
+		);
+	};
 
 	return (
 		<Block title="❓ Чей пиксель" onToggle={setOpened}>
-			{content}
+			{getContent()}
 			{/* <hr /> */}
 			{/* <button onClick={backup}>BACKUP</button> */}
 		</Block>

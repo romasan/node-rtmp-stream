@@ -1,3 +1,4 @@
+import { Audience } from './components/Stats/Audience';
 import { Rollback } from './components/Rollback/Rollback';
 import { Moderation } from './components/Moderation/Moderation';
 import { ActionLog } from './components/Moderation/ActionLog';
@@ -146,9 +147,12 @@ export const Tools: FC<Props> = ({
 									{accessError && <p role="alert">{accessError}</p>}
 									{allowed('stats') && <Stats userInfo={userInfo} onHighlightPixel={onHighlightPixel} />}
 									{allowed('metrics') && <Metrics />}
-									{allowed('stream') && <Stream />}
-									{allowed('pixel') && <PixelStats coord={coord} canBan={allowed('bans')} />}
+									{allowed('audience') && <Audience userInfo={userInfo} />}
+									{allowed('pixel') && <PixelStats coord={coord} canBan={allowed('bans')} administrator={access.administrator} />}
 									{allowed('maps') && <Maps canvas={canvas} />}
+									{allowed('bans') && <Bans />}
+									{allowed('antibot') && <AntiBot onHighlightPixel={onHighlightPixel} />}
+									{allowed('chat') && <Chat administrator={access.administrator} />}
 									{allowed('fill') && <FillSquare
 										canvas={canvas}
 										expand={expand}
@@ -156,14 +160,12 @@ export const Tools: FC<Props> = ({
 										color={color}
 										setCanvasMode={setCanvasMode}
 									/>}
-									{allowed('bans') && <Bans />}
-									{allowed('antibot') && <AntiBot onHighlightPixel={onHighlightPixel} />}
-									{allowed('chat') && <Chat />}
-									{allowed('countdown') && <Countdown />}
 									{allowed('expand') && <Expand />}
+									{allowed('countdown') && <Countdown />}
+									{allowed('rollback') && <Rollback canvas={canvas} />}
+									{allowed('stream') && <Stream />}
 									{access.administrator && <Moderation />}
 									{allowed('history') && <ActionLog />}
-									{allowed('rollback') && <Rollback canvas={canvas} />}
 									{access.administrator && <Final />}
 								</div>
 								{wideWindow && (

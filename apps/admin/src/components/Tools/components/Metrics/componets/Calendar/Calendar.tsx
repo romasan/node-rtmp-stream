@@ -18,8 +18,8 @@ const number = new Intl.NumberFormat('ru-RU');
 const monthLabel = (month: string) => new Date(`${month}-01T12:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
 const dateLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 
-export const getChart = (data: [string, number][], width: number, height: number, label = 'Пиксели по часам') => (
-	<svg viewBox={`-52 -12 ${width + 84} ${height + 42}`} role="img" aria-label={label} className={s.plot}>
+export const getChart = (data: [string, number][], width: number, height: number, label = 'Пиксели по часам', activeHour: string | null = null, onHover?: (hour: string | null) => void) => (
+	<svg viewBox={`-52 -12 ${width + 84} ${height + 42}`} role="img" aria-label={label} className={s.plot} onMouseLeave={() => onHover?.(null)}>
 		{[0, .5, 1].map((ratio) => (
 			<g key={ratio}>
 				<line x1="0" x2={width} y1={height * ratio} y2={height * ratio} className={s.gridLine} />
@@ -28,6 +28,18 @@ export const getChart = (data: [string, number][], width: number, height: number
 		))}
 		{[0, 6, 12, 18, 23].map((hour) => <text key={hour} x={hour / 23 * width} y={height + 24} textAnchor="middle">{String(hour).padStart(2, '0')}:00</text>)}
 		<polyline points={getChartPoints(data, width, height)} className={s.line} />
+		{data.map(([hour, value], index) => {
+			const step = width / Math.max(1, data.length - 1);
+			const x = index * step;
+			const y = height - value / Math.max(1, ...data.map(([, pixels]) => pixels)) * height;
+			return <g key={hour}>
+				<rect x={Math.max(0, x - step / 2)} y="0" width={data.length === 1 ? width : step / (index === 0 || index === data.length - 1 ? 2 : 1)} height={height} fill="transparent" onMouseEnter={() => onHover?.(hour)} />
+				{activeHour === hour && <g className={s.chartHighlight} aria-label={`${hour}:00: ${number.format(value)}`}>
+					<line x1={x} x2={x} y1="0" y2={height} />
+					<circle cx={x} cy={y} r="5" />
+				</g>}
+			</g>;
+		})}
 	</svg>
 );
 
@@ -35,6 +47,7 @@ export const Calendar: FC = () => {
 	const detailsRef = useRef<HTMLElement>(null);
 	const selectDay = (date: string) => {
 		setSelected(date);
+		setActiveHour(null);
 		const details = detailsRef.current;
 		if (details && (details.parentElement?.clientWidth || 0) <= 660) {
 			details.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -42,6 +55,7 @@ export const Calendar: FC = () => {
 	};
 	const [history, setHistory] = useState<History>({});
 	const [selected, setSelected] = useState('');
+	const [activeHour, setActiveHour] = useState<string | null>(null);
 	const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 	const [reload, setReload] = useState(0);
 
@@ -52,6 +66,7 @@ export const Calendar: FC = () => {
 			if (!active) return;
 			setHistory(data);
 			setSelected(data.lastDay || '');
+			setActiveHour(null);
 			setStatus('ready');
 		}).catch(() => { if (active) setStatus('error'); });
 		return () => { active = false; };
@@ -100,9 +115,9 @@ export const Calendar: FC = () => {
 									<div><span>Сессии</span><strong>{number.format(day.uniqSessions || 0)}</strong></div>
 								</div>
 								<div className={s.chartTitle}>Пиксели по часам <span>{peak[1] ? `Пик в ${peak[0]}:00` : 'Нет активности'}</span></div>
-								{getChart(hours, 460, 180)}
+								{getChart(hours, 460, 180, 'Пиксели по часам', activeHour, setActiveHour)}
 								<div className={s.hours}>
-									{hours.map(([hour, value]) => <div key={hour}><span>{hour}:00</span><strong>{number.format(value)}</strong></div>)}
+									{hours.map(([hour, value]) => <div key={hour} tabIndex={0} className={cn({ [s.highlightedHour]: activeHour === hour })} onMouseEnter={() => setActiveHour(hour)} onMouseLeave={() => setActiveHour(null)} onFocus={() => setActiveHour(hour)} onBlur={() => setActiveHour(null)}><span>{hour}:00</span><strong>{number.format(value)}</strong></div>)}
 								</div>
 							</section>
 						</div>}

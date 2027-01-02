@@ -1,6 +1,7 @@
 # Changelog
 
 ## 02.01.2027
+- Move online sessions and nickname lookup to Audience, restrict chat editing and publishing to administrators, and link calendar chart and hourly list hover highlights.
 - Add nickname, IP, and combined quick bans to pixel inspection with separate active ban statuses and per-action feedback.
 - Upgrade legacy pixel_accounts tables on startup so existing local databases no longer break `npm run dev`.
 - Move pause controls to canvas rollback and add banned-pixel previews, backed-up history cleanup, canvas/statistics rebuilds, and live snapshot reloads.

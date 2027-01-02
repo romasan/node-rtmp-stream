@@ -58,12 +58,19 @@
 }
 .gridLine { stroke: #444; stroke-dasharray: 3 4; }
 .line { stroke: var(--gui-accent); stroke-width: 2; fill: none; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.chartHighlight {
+	pointer-events: none;
+	line { stroke: var(--gui-accent); stroke-dasharray: 3 4; }
+	circle { fill: var(--gui-accent); stroke: var(--gui-surface); stroke-width: 2; }
+}
 .hours {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 1px 12px;
 	margin-top: 18px;
 	> div { display: flex; justify-content: space-between; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--gui-border); font-size: 11px; font-variant-numeric: tabular-nums; }
+	> div.highlightedHour { background: #23445d; box-shadow: 0 0 0 3px #23445d; }
+	> div.highlightedHour span, > div.highlightedHour strong { color: #d8eeff; }
 	span { color: var(--gui-muted); }
 	strong { font-weight: 500; }
 }
