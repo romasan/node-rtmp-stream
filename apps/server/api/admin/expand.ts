@@ -1,3 +1,4 @@
+import { recordAdminAction } from '../../utils/adminActions';
 import { IncomingMessage, ServerResponse } from 'http';
 import { getPostPayload } from '../../helpers';
 import {
@@ -20,6 +21,7 @@ export const expand = async (req: IncomingMessage, res: ServerResponse) => {
 			payload: getExpand(),
 		});
 
+		recordAdminAction(req, 'canvas.expand', { before: expand, after: getExpand() });
 		res.writeHead(200, { 'Content-Type': 'text/plain' });
 		res.end('ok');
 

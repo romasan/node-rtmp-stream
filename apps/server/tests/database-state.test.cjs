@@ -90,6 +90,7 @@ test('auth, bans and countdown load SQLite at startup and persist logout, expiry
     const db = f.open();
     const state = { getStateDatabase: () => db };
     const authDeps = {
+        '../constants/moderation': require('../constants/moderation'),
         '../repoRoot': { repoRoot: f.root }, './db/state': state,
         fs: { createWriteStream: () => ({ write() {} }) },
         '../helpers': { validateToken: () => true }, './sessions': { checkSession: () => true },

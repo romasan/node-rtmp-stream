@@ -23,6 +23,7 @@ function fixture(serverOverrides = {}, validSession = true, withPlacement = fals
     return exports;
   }
   const auth = load('../utils/auth.ts', {
+    '../constants/moderation': require('../constants/moderation'),
     './db/state': { getStateDatabase: () => require('./helpers/memory-state.cjs')() },
     '../repoRoot': { repoRoot: '/test' },
     fs: { existsSync: () => false, createWriteStream: () => ({ write() {} }), writeFile() {}, statSync: () => ({ mtimeMs: 0 }) },

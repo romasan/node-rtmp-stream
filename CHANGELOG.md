@@ -1,5 +1,11 @@
 # Changelog
 
+## 02.01.2027
+- Add moderator management with per-user block permissions and a persistent admin action log for bans, canvas edits, cooldowns, fills, and other manual changes.
+
+## 25.12.2026
+- Add a public Twitch privacy policy page at /privacy/ and document the extension review submission fields.
+
 ## 24.12.2026
 - Add the Twitch extension config page to the CDN package so the console configuration path no longer returns 404.
 - Document the TCP MTU probing requirement for Twitch extension clients behind reduced-MTU proxies.

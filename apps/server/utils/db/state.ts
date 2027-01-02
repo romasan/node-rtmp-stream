@@ -5,10 +5,10 @@ import { repoRoot } from '../../repoRoot';
 // Node 24 provides synchronous SQLite without an additional native dependency.
 // Keep synchronous auth/ban checks and commit writes before returning to callers.
 const { DatabaseSync } = require('node:sqlite');
-export type StateName = 'auth' | 'countdown' | 'bans';
+export type StateName = 'auth' | 'countdown' | 'bans' | 'moderation';
 export type LogoutEvent = { time: number; token: string; area: string; name: string };
 type Row = { section: string; key: string; value: string };
-const tables = { auth: 'auth_entries', countdown: 'countdown_ranges', bans: 'bans' };
+const tables = { auth: 'auth_entries', countdown: 'countdown_ranges', bans: 'bans', moderation: 'moderation' };
 
 export class StateDatabase {
     private database: any;
@@ -23,6 +23,10 @@ export class StateDatabase {
                 PRIMARY KEY (section, key)
             )`);
         }
+        this.database.exec(`CREATE TABLE IF NOT EXISTS admin_actions (
+            id INTEGER PRIMARY KEY, time INTEGER NOT NULL, actor TEXT NOT NULL,
+            action TEXT NOT NULL, details TEXT NOT NULL
+        )`);
         this.database.exec('CREATE TABLE IF NOT EXISTS json_migrations (name TEXT PRIMARY KEY)');
         this.database.exec(`CREATE TABLE IF NOT EXISTS logout_events (
             id INTEGER PRIMARY KEY, time INTEGER NOT NULL, token TEXT NOT NULL,
@@ -132,6 +136,16 @@ export class StateDatabase {
             this.database.prepare('INSERT INTO json_migrations (name) VALUES (?)').run('logout_log');
         });
         return imported;
+    }
+
+    addAdminAction(actor: any, action: string, details: any) {
+        this.database.prepare('INSERT INTO admin_actions (time, actor, action, details) VALUES (?, ?, ?, ?)')
+            .run(Date.now(), JSON.stringify(actor), action, JSON.stringify(details));
+    }
+
+    getAdminActions(before = Number.MAX_SAFE_INTEGER) {
+        return this.database.prepare('SELECT * FROM admin_actions WHERE id < ? ORDER BY id DESC LIMIT 100').all(before)
+            .map((row: any) => ({ ...row, actor: JSON.parse(row.actor), details: JSON.parse(row.details) }));
     }
 
     close() { this.database.close(); }

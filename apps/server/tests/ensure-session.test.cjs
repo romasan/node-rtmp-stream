@@ -1,3 +1,4 @@
+require('../../../tools/register-typescript');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -111,6 +112,7 @@ function makeLogin(sessionFiles) {
     return exports;
   }
   const auth = load('../utils/auth.ts', {
+    '../constants/moderation': require('../constants/moderation'),
     './db/state': { getStateDatabase: () => require('./helpers/memory-state.cjs')() },
     '../repoRoot': { repoRoot: '/test' },
     fs: f.sessionFS,

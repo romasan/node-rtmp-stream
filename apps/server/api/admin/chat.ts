@@ -1,3 +1,4 @@
+import { recordAdminAction } from '../../utils/adminActions';
 import url from 'url';
 import { IncomingMessage, ServerResponse } from 'http';
 import { getPostPayload } from '../../helpers';
@@ -14,6 +15,7 @@ export const chat = async (req: IncomingMessage, res: ServerResponse) => {
 		const { text } = await getPostPayload(req, 'json') as any;
 
 		addSystemMessage(text);
+		recordAdminAction(req, 'chat.send', { text });
 
 		res.writeHead(200, { 'Content-Type': 'text/plain' });
 		res.end('ok');
@@ -25,6 +27,7 @@ export const chat = async (req: IncomingMessage, res: ServerResponse) => {
 		const { id, text } = await getPostPayload(req, 'json') as any;
 
 		updateMessage(id, text);
+		recordAdminAction(req, 'chat.edit', { id, text });
 
 		res.writeHead(200, { 'Content-Type': 'text/plain' });
 		res.end('ok');
@@ -37,6 +40,7 @@ export const chat = async (req: IncomingMessage, res: ServerResponse) => {
 
 		if (nick) {
 			deleteMessagesByNick(nick);
+			recordAdminAction(req, 'chat.deleteByNick', { nick });
 
 			res.writeHead(200, { 'Content-Type': 'text/plain' });
 			res.end('ok');
@@ -45,6 +49,7 @@ export const chat = async (req: IncomingMessage, res: ServerResponse) => {
 		}
 
 		deleteMessage(id);
+		recordAdminAction(req, 'chat.delete', { id });
 
 		res.writeHead(200, { 'Content-Type': 'text/plain' });
 		res.end('ok');
