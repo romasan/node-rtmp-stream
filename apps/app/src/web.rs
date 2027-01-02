@@ -899,6 +899,15 @@ impl Client {
                 }
                 session.canvas
             }
+            Event::ReloadCanvas(geometry) => {
+                if self.ui.get_replay() {
+                    return;
+                }
+                state.inspected_cell = None;
+                self.ui.set_cell_details(PixelDetails::default());
+                cancel_pixel_inspection();
+                geometry
+            }
             Event::Expand(geometry) => {
                 let previous = &state.field.geometry;
                 if self.ui.get_replay() || *previous == geometry {

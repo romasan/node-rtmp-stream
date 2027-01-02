@@ -178,7 +178,8 @@
 								"pause",
 								"expand",
 								"placePixel",
-								"placePixelResult"
+								"placePixelResult",
+								"reloadCanvas"
 							]
 						}
 					},
@@ -218,6 +219,10 @@
 						"placePixelResult": {
 							"type": "PlacePixelResult",
 							"id": 9
+						},
+						"reloadCanvas": {
+							"type": "Canvas",
+							"id": 10
 						}
 					}
 				},

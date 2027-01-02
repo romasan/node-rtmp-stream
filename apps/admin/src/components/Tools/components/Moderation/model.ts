@@ -13,6 +13,7 @@ export const describeAction = (action: string, value: unknown): string => {
     switch (action) {
         case 'ban': return `${targets[details.type] || details.type}: ${details.value}; ${details.duration ? `на ${details.duration / 1000} с` : 'бессрочно'}`;
         case 'unban': return `${targets[details.type] || details.type}: ${details.value}`;
+        case 'canvas.cleanup': return `Удалено записей: ${details.removed}; осталось: ${details.retained}; копия: ${details.backup}`;
         case 'canvas.fill': return `${point(details.from)} → ${point(details.to)}; цвет ${details.color}; ${details.pixels} пикс.`;
         case 'canvas.expand': return [
             `Размер: ${details.before?.width}×${details.before?.height} → ${details.after?.width}×${details.after?.height}`,

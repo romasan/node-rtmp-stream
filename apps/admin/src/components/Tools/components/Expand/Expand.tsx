@@ -3,7 +3,7 @@ import cn from 'classnames';
 
 import { Block } from '../Block';
 import { colorSchemes } from '../../../../../../server/constants/colorSchemes';
-import { loadCanvas, loadPaused, saveCanvas, savePaused } from './api';
+import { loadCanvas, saveCanvas } from './api';
 import { CanvasSettings, Corner, createResizePlan, dimensionError } from './model';
 import * as s from './Expand.module.scss';
 
@@ -43,11 +43,9 @@ const Preview = ({ current, plan }: { current: CanvasSettings; plan: ReturnType<
 export const Expand: FC = () => {
 	const [settings, setSettings] = useState<CanvasSettings | null>(null);
 	const [draft, setDraft] = useState<Draft | null>(null);
-	const [paused, setPaused] = useState<boolean | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [canvasError, setCanvasError] = useState('');
-	const [pauseError, setPauseError] = useState('');
-	const [pending, setPending] = useState<'save' | 'pause' | null>(null);
+	const [pending, setPending] = useState<'save' | null>(null);
 	const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 	const feedbackRef = useCallback((element: HTMLDivElement | null) => {
 		element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -61,14 +59,11 @@ export const Expand: FC = () => {
 		requestInProgress.current = true;
 		setLoading(true);
 		setCanvasError('');
-		setPauseError('');
-		const [canvas, pause] = await Promise.allSettled([loadCanvas(), loadPaused()]);
+		const [canvas] = await Promise.allSettled([loadCanvas()]);
 		if (canvas.status === 'fulfilled') {
 			setSettings(canvas.value);
 			if (!editedRef.current) setDraft(makeDraft(canvas.value));
 		} else setCanvasError(message(canvas.reason));
-		if (pause.status === 'fulfilled') setPaused(pause.value);
-		else setPauseError(message(pause.reason));
 		requestInProgress.current = false;
 		setLoading(false);
 	};
@@ -115,22 +110,6 @@ export const Expand: FC = () => {
 			setPending(null);
 		}
 	};
-	const togglePause = async () => {
-		if (paused === null || busy || pauseError || requestInProgress.current) return;
-		requestInProgress.current = true;
-		setPending('pause');
-		setFeedback(null);
-		try {
-			await savePaused(!paused);
-			setPaused(!paused);
-			setFeedback({ kind: 'success', text: paused ? 'Рисование возобновлено.' : 'Рисование приостановлено.' });
-		} catch (error) {
-			setFeedback({ kind: 'error', text: message(error) });
-		} finally {
-			requestInProgress.current = false;
-			setPending(null);
-		}
-	};
 
 	const palette = draft ? (colorSchemes as Record<string, Record<string, string>>)[draft.colorScheme] : null;
 	const growth = plan ? [
@@ -143,14 +122,7 @@ export const Expand: FC = () => {
 	return <Block id="canvas-settings" title="🖼️ Полотно и палитра" onOpen={load}>
 		<div className={s.root}>
 			<div className={s.toolbar}><span>Настройки полотна</span><button type="button" disabled={busy} onClick={() => void load()}>{loading ? 'Загрузка…' : 'Обновить'}</button></div>
-			<section className={s.section} aria-label="Состояние полотна">
-				<div className={s.statusRow}>
-					<span className={cn(s.status, { [s.paused]: paused, [s.unknown]: paused === null || Boolean(pauseError) })}><i />{pauseError || paused === null ? 'Статус недоступен' : paused ? 'Рисование приостановлено' : 'Рисование включено'}</span>
-					<button type="button" disabled={busy || paused === null || Boolean(pauseError)} onClick={() => void togglePause()}>{pending === 'pause' ? 'Изменение…' : paused ? 'Возобновить' : 'Приостановить'}</button>
-				</div>
-				<p className={s.hint}>Пауза меняет доступ к рисованию сразу.</p>
-				{pauseError && <p className={s.error} role="alert">{pauseError}</p>}
-			</section>
+
 			{feedback && <div key={`${feedback.kind}:${feedback.text}`} ref={feedbackRef} className={cn(s.feedback, { [s.errorFeedback]: feedback.kind === 'error' })} role={feedback.kind === 'error' ? 'alert' : 'status'}>{feedback.text}</div>}
 			{canvasError && <div className={cn(s.feedback, s.errorFeedback)} role="alert">{canvasError}</div>}
 			{!settings || !draft ? <div className={s.empty} role="status">{loading ? 'Загрузка настроек…' : 'Настройки не загружены. Нажмите «Обновить».'}</div>

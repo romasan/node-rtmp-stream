@@ -45,12 +45,13 @@ function fixture(t) {
     });
     const calls = [];
     const modules = {};
-    for (const name of ['stats', 'streamSettings', 'updateFreezedFrame', 'fillSquare', 'onlineList', 'pixel', 'ban', 'unban', 'getBans', 'maps', 'chat', 'countdown', 'user', 'expand', 'pause', 'antibot']) {
+    for (const name of ['stats', 'streamSettings', 'updateFreezedFrame', 'fillSquare', 'onlineList', 'pixel', 'ban', 'unban', 'getBans', 'maps', 'chat', 'countdown', 'user', 'expand', 'pause', 'antibot', 'rollback']) {
         modules[`./${name}`] = new Proxy({}, { get: (_, key) => () => { calls.push(key); } });
     }
     const router = load('../api/admin/index.ts', { ...modules, './moderation': endpoints,
         '../../utils': { ...auth, ...sessions, getStats: () => ({ history: {} }) },
         '../../utils/auth': auth, '../../constants/moderation': registry,
+        '../../utils/canvasMaintenance': require('../utils/canvasMaintenance'),
     }).default;
     const request = async (token, route, method = 'GET', payload) => {
         const res = response();
@@ -191,4 +192,19 @@ test('ban, unban, cooldown, canvas resize, fill and pause handlers record succes
         countdown({ method: 'GET' }, response()), expand({ method: 'GET' }, response()), pause({ method: 'GET' }, response()),
     ]);
     assert.equal(events.length, length);
+});
+
+test('maintenance blocks writes and cleanup without hiding access or pause state', async t => {
+    const f = fixture(t);
+    const maintenance = require('../utils/canvasMaintenance');
+    const release = maintenance.beginCanvasMaintenance();
+    try {
+        assert.equal((await f.request('admin', 'access')).status, 200);
+        assert.notEqual((await f.request('admin', 'pause')).status, 409);
+        assert.equal((await f.request('admin', 'pause', 'DELETE')).status, 409);
+        assert.equal((await f.request('admin', 'fillSquare', 'PUT')).status, 409);
+        assert.equal((await f.request('admin', 'rollback', 'POST')).status, 409);
+    } finally { release(); }
+    await f.request('admin', 'moderation', 'PUT', { id: 'discord:2', permissions: ['history'] });
+    assert.equal((await f.request('mod', 'rollback', 'POST')).status, 403);
 });

@@ -57,3 +57,12 @@ export const unban = (type: string, value: string) => {
 export const getBans = () => {
 	return bans;
 };
+
+// Read-only flags for the selected pixel; chat mutes and other ban types stay separate.
+export const getPixelBanStatus = (nick?: string, ip?: string) => {
+    const active = (type: 'nick' | 'ip', value?: string) => {
+        const term = value && bans[type]?.[value];
+        return term === true || (typeof term === 'number' && term > Date.now());
+    };
+    return { nick: active('nick', nick), ip: Boolean(ip?.split(',').some(value => active('ip', value.trim()))) };
+};

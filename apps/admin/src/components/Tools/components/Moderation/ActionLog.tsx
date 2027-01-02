@@ -6,6 +6,7 @@ import * as s from './Moderation.module.scss';
 
 type Action = { id: number; time: number; actor: { name: string; id: string; role: string }; action: string; details: unknown };
 const titles: Record<string, string> = {
+    'canvas.cleanup': 'Удаление пикселей забаненных',
     ban: 'Бан / мут', unban: 'Снятие бана / мута', countdown: 'Изменение КД',
     'canvas.expand': 'Изменение полотна', 'canvas.fill': 'Заливка области', 'canvas.pause': 'Пауза полотна',
     'moderator.save': 'Права модератора', 'moderator.remove': 'Удаление модератора',

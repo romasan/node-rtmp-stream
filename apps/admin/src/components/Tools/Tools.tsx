@@ -1,3 +1,4 @@
+import { Rollback } from './components/Rollback/Rollback';
 import { Moderation } from './components/Moderation/Moderation';
 import { ActionLog } from './components/Moderation/ActionLog';
 import { moderationRequest } from './components/Moderation/api';
@@ -146,7 +147,7 @@ export const Tools: FC<Props> = ({
 									{allowed('stats') && <Stats userInfo={userInfo} onHighlightPixel={onHighlightPixel} />}
 									{allowed('metrics') && <Metrics />}
 									{allowed('stream') && <Stream />}
-									{allowed('pixel') && <PixelStats coord={coord} />}
+									{allowed('pixel') && <PixelStats coord={coord} canBan={allowed('bans')} />}
 									{allowed('maps') && <Maps canvas={canvas} />}
 									{allowed('fill') && <FillSquare
 										canvas={canvas}
@@ -162,21 +163,7 @@ export const Tools: FC<Props> = ({
 									{allowed('expand') && <Expand />}
 									{access.administrator && <Moderation />}
 									{allowed('history') && <ActionLog />}
-									{access.administrator && <Block title="🚧 Откат полотна к состоянию">
-										<div>[TODO]</div>
-										<div>
-											<label>
-												<input type="checkbox" />
-												lock canvas
-											</label>
-										</div>
-										<div>
-											<button>Предпросмотр без забаненных</button>
-										</div>
-										<div>
-											<button>RELOAD ALL (WAWE)</button>
-										</div>
-									</Block>}
+									{allowed('rollback') && <Rollback canvas={canvas} />}
 									{access.administrator && <Final />}
 								</div>
 								{wideWindow && (

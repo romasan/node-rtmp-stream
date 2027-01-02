@@ -2,7 +2,7 @@
 export const moderationBlocks = {
     stats: 'Статистика', metrics: 'Метрики', stream: 'Стрим', pixel: 'Информация о пикселе',
     maps: 'Карты активности', fill: 'Заливка области', bans: 'Баны', antibot: 'Антибот',
-    chat: 'Чат', countdown: 'Кулдаун', expand: 'Полотно и пауза', history: 'Лог действий',
+    chat: 'Чат', countdown: 'Кулдаун', expand: 'Полотно и палитра', rollback: 'Откат полотна', history: 'Лог действий',
 };
 export type ModerationBlock = keyof typeof moderationBlocks;
 export const adminRouteBlocks: Record<string, ModerationBlock> = {
@@ -11,5 +11,5 @@ export const adminRouteBlocks: Record<string, ModerationBlock> = {
     'heatmap.png': 'maps', 'newestmap.png': 'maps', 'newestmapByIndex.png': 'maps',
     'usersmap.png': 'maps', 'lastPixels.png': 'maps', 'byIP.png': 'maps', 'byTime.png': 'maps',
     fillSquare: 'fill', ban: 'bans', unban: 'bans', getBans: 'bans', antibot: 'antibot',
-    chat: 'chat', countdown: 'countdown', expand: 'expand', pause: 'expand', actions: 'history',
+    chat: 'chat', countdown: 'countdown', expand: 'expand', pause: 'rollback', rollback: 'rollback', 'rollback.png': 'rollback', actions: 'history',
 };

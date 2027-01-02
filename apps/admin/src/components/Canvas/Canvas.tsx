@@ -16,7 +16,7 @@ import {
 	eq,
 } from '../../helpers';
 import { nickSanitize } from '../../helpers/nickSanitize';
-import { getPixel } from '../../lib/api';
+import { getPixel, APIhost } from '../../lib/api';
 import TwitchIcon from '../../../../../assets/twitch_bw.svg';
 import DiscordIcon from '../../../../../assets/discord_bw.svg';
 import SteamIcon from '../../../../../assets/steam_bw.svg';
@@ -187,13 +187,50 @@ export const Canvas: FC<PropsWithChildren<Props>> = ({
 			return;
 		}
 
-		ee.on('ws:drawPix', ({ x, y, color }: any) => {
-			if (ctx) {
-				ctx.fillStyle = color;
-				ctx.fillRect(x + shiftRef.current[0], y + shiftRef.current[1], 1, 1);
-			}
-		});
 	}, [canvasRef.current]);
+
+    useEffect(() => {
+        let revision = 0;
+        let waiting: any[] | null = null;
+        let controller: AbortController | undefined;
+        let retry: ReturnType<typeof setTimeout> | undefined;
+        const draw = ({ x, y, color }: any) => {
+            if (waiting) waiting.push({ x, y, color });
+            const context = canvasRef.current?.getContext('2d');
+            if (context) { context.fillStyle = color; context.fillRect(x + shiftRef.current[0], y + shiftRef.current[1], 1, 1); }
+        };
+        const reload = async (geometry: any) => {
+            const version = ++revision;
+            clearTimeout(retry);
+            waiting = [];
+            controller?.abort(); controller = new AbortController();
+            let objectURL = '';
+            try {
+                const response = await fetch(`${APIhost}/canvas.png`, { credentials: 'include', cache: 'no-store', signal: controller.signal });
+                if (!response.ok) throw new Error('Не удалось обновить полотно.');
+                objectURL = URL.createObjectURL(await response.blob());
+                const image = new Image(); image.src = objectURL;
+                await image.decode();
+                if (version !== revision || !canvasRef.current) return;
+                const context = canvasRef.current.getContext('2d');
+                if (!context) return;
+                canvasRef.current.width = image.width; canvasRef.current.height = image.height;
+                shiftRef.current = [geometry.shiftX, geometry.shiftY];
+                context.drawImage(image, 0, 0);
+                const buffered = waiting; waiting = null;
+                buffered?.forEach(draw);
+                setImageVersion(value => value + 1);
+            } catch {
+                if (version === revision) retry = setTimeout(() => { void reload(geometry); }, 2000);
+            } finally { if (objectURL) URL.revokeObjectURL(objectURL); }
+        };
+        ee.on('ws:drawPix', draw);
+        ee.on('ws:reloadCanvas', reload);
+        return () => {
+            revision++; controller?.abort(); clearTimeout(retry);
+            ee.off('ws:drawPix', draw); ee.off('ws:reloadCanvas', reload);
+        };
+    }, []);
 
 	const centering = () => {
 		if (rootRef.current && canvasRef.current) {

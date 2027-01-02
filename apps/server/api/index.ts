@@ -84,7 +84,7 @@ const checkAccessWrapper = (
 };
 
 const getCanvasImage = (req: IncomingMessage, res: ServerResponse) => {
-	res.writeHead(200, { 'Content-Type': 'image/png' });
+	res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
 	res.end(getCanvas()?.toBuffer());
 };
 

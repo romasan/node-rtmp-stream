@@ -27,6 +27,9 @@ export class StateDatabase {
             id INTEGER PRIMARY KEY, time INTEGER NOT NULL, actor TEXT NOT NULL,
             action TEXT NOT NULL, details TEXT NOT NULL
         )`);
+        this.database.exec('CREATE TABLE IF NOT EXISTS pixel_accounts (token TEXT NOT NULL, since INTEGER NOT NULL, account TEXT NOT NULL, PRIMARY KEY(token, since))');
+        this.migratePixelAccounts();
+        this.transaction(() => this.rememberPixelAccounts(this.rows('auth'), true));
         this.database.exec('CREATE TABLE IF NOT EXISTS json_migrations (name TEXT PRIMARY KEY)');
         this.database.exec(`CREATE TABLE IF NOT EXISTS logout_events (
             id INTEGER PRIMARY KEY, time INTEGER NOT NULL, token TEXT NOT NULL,
@@ -62,13 +65,53 @@ export class StateDatabase {
         });
     }
 
+    // Older databases stored a single account per token; move them to the
+    // versioned history table without losing the known links.
+    private migratePixelAccounts() {
+        const columns = this.database.prepare('PRAGMA table_info(pixel_accounts)').all()
+            .map((column: { name: string }) => column.name);
+        if (columns.includes('since')) return;
+        this.transaction(() => {
+            this.database.exec('ALTER TABLE pixel_accounts RENAME TO pixel_accounts_legacy');
+            this.database.exec('CREATE TABLE pixel_accounts (token TEXT NOT NULL, since INTEGER NOT NULL, account TEXT NOT NULL, PRIMARY KEY(token, since))');
+            this.database.exec('INSERT INTO pixel_accounts (token, since, account) SELECT token, 0, account FROM pixel_accounts_legacy');
+            this.database.exec('DROP TABLE pixel_accounts_legacy');
+        });
+    }
+
+    private rememberPixelAccounts(rows: Row[], initial = false) {
+        const latest = this.database.prepare('SELECT account FROM pixel_accounts WHERE token = ? ORDER BY since DESC LIMIT 1');
+        const put = this.database.prepare('INSERT INTO pixel_accounts (token, since, account) VALUES (?, ?, ?) ON CONFLICT(token, since) DO UPDATE SET account = excluded.account');
+        for (const row of rows) {
+            if (row.section === 'accounts') for (const token of JSON.parse(row.value)) {
+                if (!latest.get(token)) put.run(token, 0, row.key);
+            }
+            if (row.section === 'sessions') {
+                const account = JSON.parse(row.value);
+                const previous = latest.get(row.key);
+                if (previous?.account !== account) put.run(row.key, !previous || initial ? 0 : Date.now(), account);
+            }
+        }
+    }
+
+    getPixelAccountIDs(): Record<string, { since: number; account: string }[]> {
+        const result: Record<string, { since: number; account: string }[]> = Object.create(null);
+        for (const row of this.database.prepare('SELECT token, since, account FROM pixel_accounts ORDER BY since').all()) {
+            (result[row.token] ||= []).push({ since: row.since, account: row.account });
+        }
+        return result;
+    }
+
     private replace(name: StateName, rows: Row[]) {
         const previous = new Map(this.rows(name).map(row => [JSON.stringify([row.section, row.key]), row]));
         const upsert = this.database.prepare(`INSERT INTO ${tables[name]} (section, key, value) VALUES (?, ?, ?)
             ON CONFLICT(section, key) DO UPDATE SET value = excluded.value`);
         for (const row of rows) {
             const id = JSON.stringify([row.section, row.key]);
-            if (previous.get(id)?.value !== row.value) upsert.run(row.section, row.key, row.value);
+            if (previous.get(id)?.value !== row.value) {
+                upsert.run(row.section, row.key, row.value);
+                if (name === 'auth') this.rememberPixelAccounts([row]);
+            }
             previous.delete(id);
         }
         const remove = this.database.prepare(`DELETE FROM ${tables[name]} WHERE section = ? AND key = ?`);

@@ -1,0 +1,11 @@
+.row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    span { overflow-wrap: anywhere; min-width: 0; }
+    button { flex-shrink: 0; }
+}
+.feedback { overflow-wrap: anywhere; }
+.feedback[role='alert'] { color: #ffb4b4; }

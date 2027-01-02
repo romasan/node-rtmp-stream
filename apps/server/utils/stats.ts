@@ -14,17 +14,30 @@ import { recordAntiBotPixel } from './antibot';
 import { parsePixelLine } from './antibotAnalysis';
 
 let stats: IStats = {} as IStats;
-const namesCache: Record<string, number> = {};
+let namesCache: Record<string, number> = {};
 let uuidsCache: Record<string, number> = {};
-const ipsCache: Record<string, number> = {};
-const uniqSessions = new Set();
+let ipsCache: Record<string, number> = {};
+let uniqSessions = new Set();
 const SEC = 1000;
 const MIN = SEC * 60;
 const HOUR = MIN * 60;
 let inited = false;
 
-export const updateStats = ({ time = 0, area = '', x, y, color, uuid, ip, nickname = '' }: IPixel) => {
-	recordAntiBotPixel({ time, area, x, y, color, uuid, ip, nickname }, inited);
+export const createStatsAccumulator = () => ({
+    stats: { history: { days: {}, firstDay: '', lastDay: '', min: [], hour: [] }, leaderboard: {}, uuids: [], colors: [], ips: [], names: [], totalCount: 0 } as unknown as IStats,
+    namesCache: {} as Record<string, number>, uuidsCache: {} as Record<string, number>, ipsCache: {} as Record<string, number>, uniqSessions: new Set<unknown>(),
+});
+export type StatsAccumulator = ReturnType<typeof createStatsAccumulator>;
+export const installStatsAccumulator = (next: StatsAccumulator) => {
+    ({ stats, namesCache, uuidsCache, ipsCache, uniqSessions } = next);
+    inited = true;
+};
+export const updateStats = (pixel: IPixel) => {
+    recordAntiBotPixel(pixel, inited);
+    accumulatePixel({ stats, namesCache, uuidsCache, ipsCache, uniqSessions }, pixel);
+};
+export const accumulatePixel = (state: StatsAccumulator, { time = 0, area = '', x, y, color, uuid, ip, nickname = '' }: IPixel) => {
+    const { stats, namesCache, uuidsCache, ipsCache, uniqSessions } = state;
 	const key = `${x}:${y}`;
 
 	// if (!stats.starttime) {

@@ -1,3 +1,5 @@
+import { rollback, previewRollback } from './rollback';
+import { beginAdminWrite, isCanvasMaintenance } from '../../utils/canvasMaintenance';
 import { access, moderation, actions } from './moderation';
 import { getAdminAccess } from '../../utils/auth';
 import { adminRouteBlocks } from '../../constants/moderation';
@@ -39,7 +41,7 @@ const getHistory = (req: IncomingMessage, res: ServerResponse) => {
 };
 
 const routes: Record<string, any> = {
-	access, moderation, actions,
+	access, moderation, actions, rollback, 'rollback.png': previewRollback,
 	'antibot': antibot,
 	'stats': stats,
 	'streamSettings': streamSettings,
@@ -105,7 +107,14 @@ const index = async (req: IncomingMessage, res: ServerResponse, {
 	}
 
 	if (Object.prototype.hasOwnProperty.call(routes, reqUrl)) {
-		await routes[reqUrl](req, res);
+        const mutation = req.method !== 'GET' && reqUrl !== 'rollback';
+        if (isCanvasMaintenance() && req.method !== 'GET') {
+            res.writeHead(409, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Полотно обновляется. Дождитесь завершения.' }));
+            return;
+        }
+        const release = mutation ? beginAdminWrite() : () => {};
+        try { await routes[reqUrl](req, res); } finally { release(); }
 
 		return;
 	}

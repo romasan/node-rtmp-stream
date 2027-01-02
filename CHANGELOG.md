@@ -1,6 +1,9 @@
 # Changelog
 
 ## 02.01.2027
+- Add nickname, IP, and combined quick bans to pixel inspection with separate active ban statuses and per-action feedback.
+- Upgrade legacy pixel_accounts tables on startup so existing local databases no longer break `npm run dev`.
+- Move pause controls to canvas rollback and add banned-pixel previews, backed-up history cleanup, canvas/statistics rebuilds, and live snapshot reloads.
 - Add moderator management with per-user block permissions and a persistent admin action log for bans, canvas edits, cooldowns, fills, and other manual changes.
 
 ## 25.12.2026

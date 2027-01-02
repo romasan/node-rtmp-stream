@@ -1,3 +1,4 @@
+import { recoverCanvasCleanup } from './utils/canvasCleanupRecovery';
 import './utils/db';
 import {
     initStreamCanvas,
@@ -16,6 +17,7 @@ process.on('unhandledRejection', (reason) => {
     Log('Error: unhandled rejection', reason);
 });
 
+recoverCanvasCleanup();
 initStreamCanvas();
 
 initStats().then(initAntiBot);

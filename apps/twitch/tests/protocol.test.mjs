@@ -19,3 +19,8 @@ test('placement commands interoperate with the server schema', () => {
 test('invalid message sizes are rejected', () => {
     assert.throws(() => decodeFrame(new Uint8Array([34, 100, 8])));
 });
+
+test('canvas cleanup reload command preserves geometry and is distinct from expansion', () => {
+    const reloadCanvas = { width: 400, height: 300, shiftX: -12, shiftY: 34, colorScheme: 'COLORS_1' };
+    assert.deepEqual(decodeFrame(schema.encode({ reloadCanvas }).finish()), { reloadCanvas });
+});

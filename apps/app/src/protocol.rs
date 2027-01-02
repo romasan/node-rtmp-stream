@@ -4,7 +4,7 @@ use serde::Deserialize;
 
 #[derive(Clone, PartialEq, Message)]
 struct Frame {
-    #[prost(oneof = "Body", tags = "1, 2, 3, 4, 5, 6, 7, 8, 9")]
+    #[prost(oneof = "Body", tags = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10")]
     body: Option<Body>,
 }
 
@@ -28,6 +28,8 @@ enum Body {
     Place(PlacePixel),
     #[prost(message, tag = "9")]
     PlaceResult(PlacePixelResult),
+    #[prost(message, tag = "10")]
+    ReloadCanvas(Extent),
 }
 
 #[derive(Clone, PartialEq, Message)]
@@ -153,6 +155,7 @@ pub enum Event {
     Draw(i32, i32, [u8; 3]),
     Init(Session),
     Expand(Geometry),
+    ReloadCanvas(Geometry),
     Chat(Chat),
     Cooldown(u32),
     Online(u32),
@@ -192,6 +195,7 @@ pub fn binary(bytes: &[u8]) -> Option<Event> {
             paused: init.paused,
         }),
         Body::Expand(extent) => Event::Expand(extent.into()),
+        Body::ReloadCanvas(extent) => Event::ReloadCanvas(extent.into()),
         Body::Chat(message) => Event::Chat(message),
         Body::Cooldown(number) => Event::Cooldown(number.value),
         Body::Online(number) => Event::Online(number.value),
@@ -227,6 +231,7 @@ pub fn text(text: &str) -> Option<Event> {
             Event::Init(from_value(frame.payload).ok()?)
         }
         "expand" => Event::Expand(from_value(frame.payload).ok()?),
+        "reloadCanvas" => Event::ReloadCanvas(from_value(frame.payload).ok()?),
         "chatMessage" => Event::Chat(from_value(frame.payload).ok()?),
         "countdown" => Event::Cooldown(from_value(frame.payload).ok()?),
         "online" => Event::Online(from_value(frame.payload).ok()?),
@@ -297,6 +302,20 @@ mod tests {
             text(r##"{"event":"drawPix","payload":{"x":-2,"y":25,"color":"#12af56"}}"##),
             Some(Event::Draw(-2, 25, [0x12, 0xaf, 0x56]))
         );
+    }
+
+    #[test]
+    fn cleanup_reload_is_distinct_from_expansion_even_with_the_same_geometry() {
+        let geometry = Geometry {
+            width: 4, height: 3, shift_x: -1, shift_y: 2,
+            color_scheme: "COLORS_1".into(),
+        };
+        let bytes = Frame { body: Some(Body::ReloadCanvas(Extent {
+            width: 4, height: 3, shift_x: -1, shift_y: 2,
+            color_scheme: "COLORS_1".into(),
+        })) }.encode_to_vec();
+        assert_eq!(binary(&bytes), Some(Event::ReloadCanvas(geometry.clone())));
+        assert_eq!(text(r#"{"event":"reloadCanvas","payload":{"width":4,"height":3,"shiftX":-1,"shiftY":2,"colorScheme":"COLORS_1"}}"#), Some(Event::ReloadCanvas(geometry)));
     }
 
     #[test]

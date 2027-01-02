@@ -40,6 +40,7 @@ const connection = new Connection({ api: API, onFrame(data) {
             void snapshot(init.canvas); updateStatus();
         }
         if (frame.expand) void snapshot(frame.expand);
+        if (frame.reloadCanvas) void snapshot(frame.reloadCanvas);
         if (frame.drawPix) {
             if (!ready) { buffered.push(frame.drawPix); if (buffered.length > 100000) { buffered = []; void snapshot(geometry); } }
             else { drawPixel(frame.drawPix); draw(); }

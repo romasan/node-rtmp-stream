@@ -149,6 +149,18 @@ test('state writes preserve chat and migration supports separate datasets', t =>
     assert.equal(chat.prepare('SELECT text FROM chat').get().text, 'keep me');
 });
 
+test('legacy single-account pixel_accounts table is upgraded without losing links', t => {
+    const f = fixture(t);
+    const { DatabaseSync } = require('node:sqlite');
+    const legacy = new DatabaseSync(f.filename);
+    legacy.exec("CREATE TABLE pixel_accounts (token TEXT PRIMARY KEY, account TEXT NOT NULL); INSERT INTO pixel_accounts VALUES ('token-a', 'local:42')");
+    legacy.close();
+    const db = f.open();
+    assert.deepEqual(plain(db.getPixelAccountIDs()), { 'token-a': [{ since: 0, account: 'local:42' }] });
+    const reopened = f.open();
+    assert.deepEqual(plain(reopened.getPixelAccountIDs()), { 'token-a': [{ since: 0, account: 'local:42' }] });
+});
+
 test('rebuilding chat from the log preserves migrated auth, countdown, bans and migration markers', async t => {
     const f = fixture(t);
     const root = path.join(f.root, 'project');

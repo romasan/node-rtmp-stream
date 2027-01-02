@@ -20,6 +20,7 @@ function response() {
 test('admin routing never exposes antibot without both a valid session and moderator rights', async () => {
     let called = 0, session = false, admin = false;
     const router = load('../api/admin/index.ts', name => {
+        if (name === '../../utils/canvasMaintenance') return require('../utils/canvasMaintenance');
         if (name === '../../constants/moderation') return require('../constants/moderation');
         if (name === '../../utils/auth') return { getAdminAccess: () => ({ administrator: true, permissions: [] }) };
         if (name === '../../utils') return { getToken: () => 'session', checkSession: () => session, checkIsAdmin: () => admin };

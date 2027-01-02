@@ -180,3 +180,11 @@ export const initAntiBot = () => {
     void runAntiBotAnalysis();
     setInterval(() => { void runAntiBotAnalysis(); }, 30_000).unref();
 };
+
+// Discard evidence and in-flight reports based on the removed pixel history.
+export const resetAntiBotPixels = () => {
+    revision++;
+    events = [];
+    report = null;
+    droppedAt = 0;
+};

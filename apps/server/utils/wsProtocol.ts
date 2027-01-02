@@ -68,6 +68,9 @@ export const encodeWsMessage = (event: string, payload: any): Uint8Array | null 
 		case 'pause':
 			message = { pause: { paused: Boolean(payload) } };
 			break;
+		case 'reloadCanvas':
+            message = { reloadCanvas: payload };
+            break;
 		case 'expand':
 			message = {
 				expand: {
@@ -158,6 +161,8 @@ export const decodeWsMessage = (data: Uint8Array) => {
 	if (message.body === 'pause') {
 		return { event: 'pause', payload: message.pause.paused };
 	}
+
+    if (message.body === 'reloadCanvas') return { event: 'reloadCanvas', payload: message.reloadCanvas };
 
 	if (message.body === 'expand') {
 		const expand = message.expand || {};

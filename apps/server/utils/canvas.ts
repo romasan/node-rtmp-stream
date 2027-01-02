@@ -210,3 +210,28 @@ export const saveCanvas = () => {
 
 	fs.writeFileSync(file, canvas.toBuffer());
 };
+
+// Prepare all stream variants before replacing the live canvas.
+export const prepareCanvasReplacement = (next: Canvas) => {
+    const nextScale = typeof upscale === 'boolean' && upscale
+        ? Math.max(1, Math.min(Math.floor(videoSize.width / next.width), Math.floor(videoSize.height / next.height)))
+        : typeof upscale === 'number' ? Math.max(1, upscale) : 1;
+    const nextScaled = nextScale > 1 ? createCanvas(next.width * nextScale, next.height * nextScale) : undefined;
+    const nextScaledContext = nextScaled?.getContext('2d');
+    if (nextScaledContext) {
+        nextScaledContext.imageSmoothingEnabled = false;
+        nextScaledContext.drawImage(next, 0, 0, nextScaled!.width, nextScaled!.height);
+    }
+    const nextFreezed = createCanvas(nextScaled?.width || next.width, nextScaled?.height || next.height);
+    const nextFreezedContext = nextFreezed.getContext('2d');
+    nextFreezedContext.drawImage(nextScaled || next, 0, 0);
+    return () => {
+        canvas = next;
+        ctx = next.getContext('2d');
+        scale = nextScale;
+        scaledCanvas = nextScaled as Canvas;
+        scaledCTX = nextScaledContext as CanvasRenderingContext2D;
+        freezedCanvas = nextFreezed;
+        freezedCanvasCtx = nextFreezedContext;
+    };
+};
